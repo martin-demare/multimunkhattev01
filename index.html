@@ -1,0 +1,3248 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Adaptiv Multiplikations- & Divisionstränare</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0;
+            --slate-300: #cbd5e1; --slate-500: #64748b; --slate-600: #475569;
+            --slate-700: #334155; --slate-800: #1e293b;
+            --blue-50: #eff6ff; --blue-100: #dbeafe; --blue-200: #bfdbfe;
+            --blue-500: #3b82f6; --blue-600: #2563eb; --blue-800: #1e40af;
+            --emerald-100: #d1fae5; --emerald-500: #10b981; --emerald-600: #059669; --emerald-800: #065f46;
+            --purple-100: #f3e8ff; --purple-800: #6b21a8;
+            --amber-100: #fef3c7; --amber-400: #fbbf24; --amber-500: #f59e0b; --amber-800: #92400e;
+            --rose-100: #ffe4e6; --rose-200: #fecdd3; --rose-500: #f43f5e; --rose-600: #e11d48; --rose-700: #be123c;
+        }
+
+        html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+
+        body {
+            background: var(--slate-100);
+            color: var(--slate-800);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5rem;
+            overflow: hidden;
+        }
+
+        .hidden { display: none !important; }
+        .invisible { visibility: hidden !important; }
+
+        .app-container {
+            position: relative;
+            background: #fff;
+            width: 100%;
+            max-width: 28rem;
+            height: calc(100dvh - 1rem);
+            max-height: 660px;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+            padding: 1rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        /* SIDHUVUD */
+        .quiz-header { display: flex; flex-direction: column; gap: 0.45rem; flex-shrink: 0; }
+        .level-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--slate-50); padding: 0.45rem 0.75rem;
+            border-radius: 0.75rem; border: 1px solid var(--slate-200);
+        }
+        .level-badge-group { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+        .level-right-group { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+        .level-badge { padding: 0.15rem 0.6rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+        .question-level-badge {
+            padding: 0.14rem 0.5rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 700;
+            border: 1px solid rgba(15, 23, 42, 0.12); white-space: nowrap;
+        }
+        .lvl-1 { background: var(--emerald-100); color: var(--emerald-800); }
+        .lvl-2 { background: #cffafe; color: #155e75; }
+        .lvl-3 { background: var(--blue-100); color: var(--blue-800); }
+        .lvl-4, .lvl-bonus { background: var(--purple-100); color: var(--purple-800); }
+        .lvl-5 { background: #fce7f3; color: #9d174d; }
+        .lvl-6 { background: #d8b4fe; color: #581c87; }
+
+        .momentum-dots { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+        .m-dot {
+            width: 0.42rem; height: 0.42rem; border-radius: 9999px;
+            background: var(--slate-200); transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .m-dot.filled { background: var(--emerald-500); transform: scale(1.1); }
+        .m-dot.half { background: linear-gradient(90deg, var(--emerald-500) 50%, var(--slate-200) 50%); }
+        .m-dot.calibrating { background: var(--blue-500); }
+
+        .progress-group { display: flex; flex-direction: column; }
+        .progress-labels { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--slate-500); margin-bottom: 0.25rem; font-weight: 500; }
+        .progress-group.below-bar .progress-track { order: 1; }
+        .progress-group.below-bar .progress-labels { order: 2; margin-bottom: 0; margin-top: 0.22rem; line-height: 1.15; }
+        .progress-track { width: 100%; background: var(--slate-200); height: 0.5rem; border-radius: 9999px; overflow: hidden; }
+        .progress-fill { background: var(--blue-600); height: 100%; border-radius: 9999px; transition: width 0.3s ease; }
+
+        /* KNAPPAR */
+        .touch-btn {
+            touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+            border: none; cursor: pointer; font-family: inherit;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 0.75rem; font-weight: 600; transition: transform 0.1s ease, background 0.15s ease;
+        }
+        .touch-btn:active { transform: scale(0.95); }
+        .btn-icon { background: var(--slate-200); color: var(--slate-600); width: 1.75rem; height: 1.75rem; border-radius: 9999px; font-size: 0.9rem; font-weight: 700; }
+        .btn-icon.btn-exit-bonus { background: var(--rose-100); color: var(--rose-700); }
+        .btn-num { background: var(--slate-100); color: var(--slate-800); font-size: 1.45rem; }
+        .btn-num:hover { background: var(--slate-200); }
+        .btn-clear { background: var(--rose-100); color: var(--rose-700); font-size: 1.1rem; }
+        .btn-ok { background: var(--blue-600); color: #fff; font-size: 1.1rem; }
+        .btn-ok:hover { background: #1d4ed8; }
+        .btn-ok.is-help-action { background: var(--amber-100); color: var(--amber-800); border: 1.5px solid var(--amber-400); }
+        .btn-ok.is-help-action:hover { background: #fde68a; }
+        .btn-too-hard { background: var(--amber-500); color: #fff; font-size: 0.95rem; line-height: 1.15; padding: 0 0.25rem; }
+        .btn-too-hard.btn-one-more-chance { background: var(--emerald-600); color: #fff; font-size: 0.88rem; }
+        .btn-neutral { background: var(--slate-200); color: var(--slate-700); }
+
+        /* ÖVNINGSVY */
+        .quiz-section { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding-top: 0.35rem; }
+        .question-area { text-align: center; flex-shrink: 0; }
+        .question-text {
+            font-size: 2.3rem; font-weight: 800; color: var(--slate-800);
+            min-height: 2.8rem; margin-bottom: 0.2rem;
+            display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+        .inline-blank {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 3.4rem; height: 2.7rem; padding: 0 0.4rem;
+            border: 2px solid var(--purple-800); border-radius: 0.625rem;
+            background: var(--purple-100); color: var(--purple-800); font-size: 1.9rem; font-weight: 800;
+            transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .inline-answer-box {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 5rem; height: 2.8rem; padding: 0 0.55rem;
+            border: 2px solid var(--blue-500); border-radius: 0.75rem;
+            background: #fff; color: var(--slate-800); font-size: 1.85rem; font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .inline-answer-box.is-empty { color: #94a3b8; font-weight: 700; }
+
+        /* Röd markering & skakning vid felsvar innan hjälpen öppnas */
+        .inline-answer-box.is-wrong-flash, .inline-blank.is-wrong-flash {
+            border-color: var(--rose-600) !important;
+            background: var(--rose-100) !important;
+            color: var(--rose-700) !important;
+            box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.22);
+            animation: answerWrongShake 0.42s ease;
+        }
+        @keyframes answerWrongShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            45% { transform: translateX(6px); }
+            70% { transform: translateX(-4px); }
+            90% { transform: translateX(3px); }
+        }
+
+        /* Svarsrutan omgjord till blå "OK"-knapp i hjälpläget – identisk storlek med svarsrutan */
+        .inline-retry-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 5rem; height: 2.8rem; padding: 0 0.55rem;
+            border: 2px solid var(--blue-600); border-radius: 0.75rem;
+            background: var(--blue-600); color: #fff;
+            font-family: inherit; font-size: 1.25rem; font-weight: 800;
+            cursor: pointer; touch-action: manipulation;
+            transition: transform 0.1s ease, background 0.15s ease;
+        }
+        .inline-retry-btn.is-factor-blank {
+            min-width: 3.4rem; height: 2.7rem; padding: 0 0.4rem;
+            border-radius: 0.625rem; font-size: 1.15rem;
+        }
+        .inline-retry-btn:hover { background: #1d4ed8; border-color: #1d4ed8; }
+        .inline-retry-btn:active { transform: scale(0.95); }
+
+        .inline-answer-box.celebrate-pop, .inline-blank.celebrate-pop {
+            border-color: var(--emerald-500);
+            background: var(--emerald-100);
+            color: var(--emerald-800);
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+            animation: answerCelebratePop 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+        }
+        @keyframes answerCelebratePop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.11); }
+            100% { transform: scale(1); }
+        }
+
+        /* PYTTELITET FYRVERKERI VID RÄTT SVAR */
+        .mini-fireworks-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 40;
+        }
+        .fw-spark {
+            position: absolute;
+            left: 0;
+            top: 0;
+            border-radius: 9999px;
+            opacity: 0;
+            will-change: transform, opacity;
+            animation: fwSparkFly var(--dur, 620ms) cubic-bezier(0.16, 0.88, 0.32, 1) forwards;
+        }
+        .fw-spark.is-star {
+            border-radius: 0;
+            clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+        }
+        .fw-ring {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            margin-left: -7px;
+            margin-top: -7px;
+            border-radius: 9999px;
+            border: 2px solid var(--ring-color, #fbbf24);
+            opacity: 0;
+            animation: fwRingPulse var(--ring-dur, 460ms) ease-out forwards;
+        }
+        .fw-ring.is-grand {
+            width: 24px;
+            height: 24px;
+            margin-left: -12px;
+            margin-top: -12px;
+            border-width: 3px;
+            box-shadow: 0 0 12px var(--ring-color, #fbbf24);
+            animation: fwGrandRingPulse var(--ring-dur, 760ms) ease-out forwards;
+        }
+        @keyframes fwSparkFly {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(0.45);
+            }
+            65% {
+                opacity: 1;
+                transform: translate(calc(-50% + var(--dx) * 0.86), calc(-50% + var(--dy) * 0.86)) scale(1.05);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + var(--grav, 12px))) scale(0.25);
+            }
+        }
+        @keyframes fwRingPulse {
+            0% { opacity: 0.85; transform: scale(0.3); }
+            100% { opacity: 0; transform: scale(2.8); }
+        }
+        @keyframes fwGrandRingPulse {
+            0% { opacity: 0.95; transform: scale(0.25); }
+            100% { opacity: 0; transform: scale(4.6); }
+        }
+        .frac-stack {
+            display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+            line-height: 1.02; font-size: 2.3rem; font-weight: 800; vertical-align: middle;
+        }
+        .frac-num, .frac-den { padding: 0 0.4rem; }
+        .frac-bar {
+            width: 100%; min-width: 3rem; height: 3.5px;
+            background: var(--slate-800); border-radius: 9999px; margin: 0.18rem 0;
+        }
+        .answer-input {
+            width: 9rem; height: 2.85rem; text-align: center; font-size: 1.75rem; font-weight: 700;
+            border: 2px solid var(--blue-500); border-radius: 0.75rem; background: var(--slate-50); color: var(--slate-800);
+        }
+        /* Alltid reserverad höjd så layouten/hjälprutan aldrig skalar om */
+        .feedback-text {
+            height: 1.4rem; font-size: 0.86rem; font-weight: 700; margin-top: 0.1rem;
+            display: flex; align-items: center; justify-content: center; gap: 0.25rem;
+            white-space: nowrap;
+        }
+        .text-correct { color: var(--emerald-600); }
+        .text-wrong { color: var(--rose-600); }
+        .text-warn { color: #d97706; }
+
+        .keypad-wrapper { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding-bottom: 0.75rem; }
+        .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 0.45rem; width: 100%; max-width: 20rem; margin: 0 auto; height: 100%; max-height: 270px; }
+        .action-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; width: 100%; max-width: 20rem; margin: 0 auto; height: 3.15rem; flex-shrink: 0; }
+
+        /* VISUELL HJÄLP & 100-RUTA */
+        .help-wrapper { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 0.2rem 0 0.5rem; gap: 0.4rem; }
+        .help-box {
+            flex: 1; background: #fffbeb; border: 2px solid #fde68a; border-radius: 0.75rem;
+            padding: 0.3rem 0.35rem; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            overflow: hidden; min-height: 0;
+        }
+        .help-box-header {
+            width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.35rem;
+            flex-shrink: 0; margin-bottom: 0.2rem;
+        }
+        .help-box-label { font-size: 0.74rem; font-weight: 700; color: var(--amber-800); }
+        .help-box-body {
+            flex: 1; width: 100%; display: flex; align-items: center; justify-content: center;
+            min-height: 0; container-type: size; overflow: hidden;
+        }
+        .help-100-grid {
+            width: min(100cqw, 100cqh);
+            height: min(100cqw, 100cqh);
+            grid-template-columns: 1.05fr repeat(10, 1fr);
+            grid-template-rows: 1.05fr repeat(10, 1fr);
+            gap: 2px;
+        }
+        .help-100-grid .m-cell {
+            width: 100%; height: 100%;
+            font-size: clamp(0.72rem, 3.6cqmin, 1.05rem);
+            border-radius: 0.32rem;
+            background: #fff; border: 1px solid #fde68a; color: var(--slate-700);
+            cursor: pointer; transition: background 0.1s ease, color 0.1s ease;
+        }
+        .help-100-grid .m-axis {
+            width: 100%; height: 100%;
+            font-size: clamp(0.75rem, 3.8cqmin, 1.1rem);
+            background: var(--amber-100); border: 1px solid var(--amber-400);
+            color: var(--amber-800); font-weight: 800; cursor: pointer;
+        }
+        .help-100-grid .m-cell.h100-guide { background: var(--blue-50); border-color: var(--blue-200); color: var(--blue-800); }
+        .help-100-grid .m-axis.h100-guide-axis { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+        .help-100-grid .m-cell.h100-picked { background: var(--blue-100); border-color: var(--blue-500); color: var(--blue-800); font-weight: 900; }
+        .help-100-grid .m-cell.h100-answer { background: var(--emerald-500); border-color: var(--emerald-600); color: #fff; font-weight: 900; box-shadow: 0 0 0 1.5px var(--emerald-800); }
+
+        #help-grid {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+        }
+        .help-axis-layout {
+            --help-rows: 5;
+            --help-cols: 5;
+            --fig-size: clamp(
+                0.9rem,
+                min(
+                    calc((100cqh - 2.3rem - (var(--help-rows) - 1) * 3px) / var(--help-rows) * 0.78),
+                    calc((100cqw - 2.8rem - (var(--help-cols) - 1) * 3px) / var(--help-cols) * 0.72),
+                    2.1rem
+                ),
+                2.1rem
+            );
+            display: grid;
+            grid-template-columns: auto 1fr;
+            grid-template-rows: auto 1fr;
+            align-items: stretch;
+            justify-items: stretch;
+            gap: 0.25rem 0.4rem;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .help-axis-corner {
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.85rem; font-weight: 800; color: #d97706;
+        }
+        .help-axis-top, .help-axis-left {
+            font-size: 0.88rem; font-weight: 800; color: var(--amber-800);
+            background: var(--amber-100); border: 1px solid var(--amber-400); border-radius: 0.375rem;
+            display: flex; align-items: center; justify-content: center; line-height: 1;
+        }
+        .help-axis-top { padding: 0.14rem 0.5rem; }
+        .help-axis-left { padding: 0.15rem 0.42rem; }
+        .help-axis-unknown { color: var(--purple-800); background: var(--purple-100); border-color: var(--purple-800); }
+        .help-rows-container {
+            display: flex; flex-direction: column; align-items: stretch; justify-content: center;
+            gap: 2.5px;
+            min-height: 0;
+        }
+        .help-row {
+            display: flex; align-items: center; justify-content: center;
+            background: #fff; border-radius: 0.35rem; border: 1px solid #fde68a;
+            padding: 1.5px 0.32rem;
+            gap: clamp(2px, calc(var(--fig-size) * 0.18), 0.32rem);
+            line-height: 1;
+        }
+        .help-fig {
+            font-size: var(--fig-size);
+            line-height: 1.08;
+            display: inline-block;
+        }
+
+        /* FIRNINGSSKÄRM */
+        .celebration-section { flex: 1; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 0.5rem 0 0.75rem; gap: 0.65rem; }
+        .celebration-card {
+            flex: 1; background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 45%, #f3e8ff 100%);
+            border: 2px solid var(--amber-400); border-radius: 1rem; padding: 1.25rem 1rem;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.65rem;
+        }
+        .celeb-trophy { font-size: 2.85rem; }
+        .celeb-title { font-size: 1.55rem; font-weight: 900; color: var(--amber-800); }
+        .celeb-subtitle { font-size: 0.9rem; font-weight: 700; color: var(--purple-800); background: rgba(255,255,255,0.85); padding: 0.35rem 0.85rem; border-radius: 9999px; border: 1px solid #e9d5ff; }
+        .celeb-desc { font-size: 0.85rem; font-weight: 600; color: var(--slate-700); line-height: 1.4; }
+
+        /* RESULTATVY & GEMENSAM MATRIS */
+        .summary-section { flex: 1; display: flex; flex-direction: column; justify-content: space-between; text-align: center; min-height: 0; }
+        .summary-header-row { display: flex; align-items: center; justify-content: center; gap: 0.45rem; margin-bottom: 0.25rem; }
+        .summary-title { font-size: 1.15rem; font-weight: 700; }
+        .score-card, .matrix-card { background: var(--slate-50); padding: 0.5rem 0.75rem; border-radius: 0.75rem; border: 1px solid var(--slate-200); }
+        .final-score { font-size: 1.25rem; font-weight: 800; color: var(--blue-600); }
+        .max-level-text { font-size: 0.76rem; color: var(--slate-500); font-weight: 500; }
+        .bonus-result-text { font-size: 0.74rem; font-weight: 700; color: var(--purple-800); margin-top: 0.1rem; }
+
+        .matrix-header-row { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; margin-bottom: 0.35rem; }
+        .matrix-title { font-size: 0.78rem; font-weight: 700; color: var(--slate-700); text-align: left; line-height: 1.2; }
+        .btn-xray-toggle {
+            flex-shrink: 0;
+            border: 1px solid var(--slate-300); background: #fff; color: var(--slate-600);
+            font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 9999px; cursor: pointer;
+        }
+        .btn-xray-toggle.active { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+        .matrix-body { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+
+        .grid-11 { display: grid; grid-template-columns: 0.92rem repeat(10, 1fr); grid-template-rows: 0.92rem repeat(10, 1fr); gap: 2px; }
+        .m-cell {
+            width: 1.16rem; height: 1.16rem; border-radius: 0.25rem;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 9px; font-weight: 700; user-select: none; line-height: 1;
+        }
+        .m-axis { width: 100%; height: 100%; color: var(--slate-500); font-weight: 800; background: transparent; }
+        .cell-correct { background: var(--emerald-500); color: #fff; }
+        .cell-both { background: var(--amber-400); color: #0f172a; }
+        .cell-wrong { background: var(--rose-500); color: #fff; }
+        .cell-none { background: var(--slate-200); color: var(--slate-500); }
+
+        .cell-lvl-1 { background: var(--emerald-100); color: var(--emerald-800); font-weight: 800; }
+        .cell-lvl-2 { background: #cffafe; color: #155e75; font-weight: 800; }
+        .cell-lvl-3 { background: var(--blue-100); color: var(--blue-800); font-weight: 800; }
+        .cell-lvl-4 { background: var(--purple-100); color: var(--purple-800); font-weight: 800; }
+        .cell-lvl-5 { background: #fce7f3; color: #9d174d; font-weight: 800; }
+        .cell-lvl-6 { background: #d8b4fe; color: #581c87; font-weight: 800; }
+
+        .cell-level-mastered { box-shadow: inset 0 0 0 2px var(--emerald-600); }
+        .cell-level-both { box-shadow: inset 0 0 0 2px var(--amber-500); }
+        .cell-level-wrong { box-shadow: inset 0 0 0 2px var(--rose-600); }
+        .cell-legend-status { background: var(--slate-200); border: 1px solid var(--slate-300); }
+
+        .legend-grid { display: flex; flex-direction: column; gap: 0.2rem; font-size: 9.5px; color: var(--slate-600); font-weight: 600; text-align: left; }
+        .legend-item { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+        .legend-dot { width: 0.68rem; height: 0.68rem; border-radius: 2px; display: inline-flex; align-items: center; justify-content: center; font-size: 7.5px; font-weight: 800; }
+
+        .matrix-select-hint { font-size: 0.66rem; font-weight: 500; color: var(--slate-500); }
+        .matrix-side-col { display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; }
+        .btn-matrix-quick {
+            border: 1px solid var(--slate-300); background: #fff; color: var(--slate-700);
+            font-size: 0.65rem; font-weight: 700; padding: 0.17rem 0.42rem;
+            border-radius: 9999px; cursor: pointer; touch-action: manipulation;
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.2rem; line-height: 1.2;
+            white-space: nowrap;
+        }
+        .btn-matrix-quick:active { transform: scale(0.96); }
+        .btn-matrix-quick.active { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+        .btn-matrix-quick.btn-quick-clear {
+            background: var(--rose-100); border-color: var(--rose-200); color: var(--rose-700);
+        }
+        .m-cell.summary-selectable { cursor: pointer; }
+        .m-cell.summary-selected {
+            box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 2px #1d4ed8 !important;
+            z-index: 2;
+            transform: scale(1.07);
+        }
+        .m-cell.summary-zoom-frame { outline: 1.5px solid var(--blue-500); outline-offset: -0.5px; }
+        .summary-zoom-panel {
+            position: relative;
+            display: flex; flex-direction: column; align-items: center;
+            background: var(--blue-50); border: 1.5px solid var(--blue-200); border-radius: 0.5rem;
+            padding: 0.3rem 0.35rem 0.3rem 0.3rem;
+        }
+        .btn-close-zoom {
+            position: absolute; top: -6px; right: -6px; z-index: 3;
+            border: 1.5px solid #fff; background: var(--blue-600); color: #fff;
+            width: 1.15rem; height: 1.15rem; border-radius: 9999px;
+            font-size: 0.62rem; font-weight: 900; line-height: 1;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .summary-zoom-cell {
+            position: relative;
+            width: 1.95rem; height: 1.95rem; border-radius: 0.35rem;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; user-select: none; line-height: 1.05;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .summary-zoom-cell.focus-zoom-axis { width: 100%; height: 100%; line-height: 1; background: transparent; border: none; color: var(--blue-800); font-size: 0.72rem; font-weight: 800; cursor: default; }
+        .summary-zoom-cell.summary-selected {
+            box-shadow: inset 0 0 0 2px #fff, 0 0 0 2.5px #1d4ed8 !important;
+            transform: scale(1.05);
+            z-index: 2;
+        }
+        .summary-zoom-cell.summary-selected::after {
+            content: "✓";
+            position: absolute; top: -4px; right: -4px;
+            width: 0.8rem; height: 0.8rem; border-radius: 9999px;
+            background: #1d4ed8; color: #fff; font-size: 8px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+        }
+        .summary-zoom-cell.summary-zoom-cursor:not(.summary-selected) {
+            outline: 1.5px dashed #1e40af;
+            outline-offset: -2px;
+        }
+        .summary-zoom-cell .sz-eq { font-size: 7.5px; font-weight: 700; opacity: 0.9; }
+        .summary-zoom-cell .sz-st { font-size: 10px; font-weight: 900; }
+
+        .summary-actions { display: flex; flex-direction: column; gap: 0.4rem; padding-bottom: 0.35rem; }
+        .extra-practice-row { display: flex; gap: 0.4rem; height: 2.45rem; }
+        .btn-more-q { flex: 1; background: var(--blue-100); color: var(--blue-800); font-size: 0.82rem; font-weight: 700; }
+        .btn-more-q:hover { background: var(--blue-200); }
+        .btn-practice-sel { flex: 1.15; background: var(--amber-400); color: #0f172a; font-size: 0.82rem; font-weight: 800; }
+        .btn-clear-sel { width: 2.45rem; background: var(--slate-200); color: var(--slate-700); font-size: 0.85rem; }
+        .share-buttons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 0.45rem; }
+        .btn-share-action { color: #fff; padding: 0.42rem 0.5rem; font-size: 0.8rem; }
+        .btn-mail { background: var(--emerald-600); }
+        .btn-whatsapp { background: #16a34a; }
+        .btn-native-share { background: var(--slate-700); }
+        .bottom-row-actions { display: flex; gap: 0.5rem; height: 2.65rem; }
+        .btn-restart { flex: 1; font-size: 0.95rem; }
+        .btn-summary-settings { width: 2.65rem; font-size: 1.15rem; }
+
+        /* INSTÄLLNINGAR & FOKUSTAL */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.65); display: flex; align-items: center; justify-content: center; padding: 0.75rem; z-index: 50; }
+        .modal-card { background: #fff; width: 100%; max-width: 26rem; max-height: 92dvh; border-radius: 1rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--slate-200); padding-bottom: 0.45rem; }
+        .modal-title { font-size: 1.05rem; font-weight: 800; }
+        .settings-group { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 0.75rem; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .settings-group-header { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+        .settings-group-title { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; color: var(--slate-500); }
+        .settings-hint { font-size: 0.7rem; color: var(--slate-500); line-height: 1.3; }
+
+        .focus-matrices-wrap {
+            display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+            background: #fff; border: 1px solid var(--slate-200); border-radius: 0.5rem; padding: 0.35rem;
+        }
+        .focus-matrices-wrap .grid-11 { grid-template-columns: 0.82rem repeat(10, 1fr); grid-template-rows: 0.82rem repeat(10, 1fr); gap: 1.5px; }
+        .focus-matrices-wrap .m-cell { width: 0.92rem; height: 0.92rem; font-size: 7.5px; cursor: pointer; }
+        .focus-matrices-wrap .m-axis { width: 100%; height: 100%; cursor: pointer; border-radius: 0.25rem; }
+        .focus-matrices-wrap .m-axis:hover { background: var(--blue-100); color: var(--blue-800); }
+        .focus-table-bar { display: flex; flex-direction: column; gap: 0.25rem; }
+        .focus-table-label { font-size: 0.68rem; font-weight: 700; color: var(--slate-600); }
+        .focus-table-btns { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+        .btn-table-quick {
+            height: 1.55rem; border-radius: 0.35rem; border: 1px solid var(--slate-300);
+            background: #fff; color: var(--slate-700); font-size: 0.72rem; font-weight: 800;
+            cursor: pointer; touch-action: manipulation;
+        }
+        .btn-table-quick.partial { background: var(--amber-100); border-color: var(--amber-400); color: var(--amber-800); }
+        .btn-table-quick.full { background: var(--amber-400); border-color: var(--amber-800); color: #0f172a; }
+        .seg-group { display: inline-flex; border: 1px solid var(--slate-300); border-radius: 0.5rem; overflow: hidden; background: #fff; }
+        .seg-btn {
+            border: none; background: transparent; font-size: 0.75rem; font-weight: 700;
+            padding: 0.3rem 0.55rem; cursor: pointer; color: var(--slate-700);
+        }
+        .seg-btn + .seg-btn { border-left: 1px solid var(--slate-200); }
+        .seg-btn.active { background: var(--blue-600); color: #fff; }
+        .focus-active { background: var(--amber-400) !important; color: #0f172a !important; font-weight: 900; box-shadow: inset 0 0 0 1px var(--amber-800); }
+        .focus-in-zoom { outline: 1.5px solid var(--blue-600); outline-offset: -0.5px; z-index: 2; }
+        .focus-last-tapped { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px #1d4ed8; z-index: 3; }
+
+        .focus-zoom-panel {
+            display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+            background: var(--blue-50); border: 1.5px solid var(--blue-200); border-radius: 0.5rem; padding: 0.3rem;
+        }
+        .focus-zoom-label { font-size: 0.62rem; font-weight: 800; color: var(--blue-800); white-space: nowrap; }
+        .focus-zoom-grid {
+            display: grid;
+            grid-template-columns: 0.9rem repeat(3, 1fr);
+            grid-template-rows: 0.9rem repeat(3, 1fr);
+            gap: 2.5px;
+        }
+        .focus-zoom-cell {
+            width: 1.8rem; height: 1.8rem; border-radius: 0.35rem;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: #fff; border: 1px solid var(--slate-300); color: var(--slate-700);
+            cursor: pointer; user-select: none; line-height: 1.05;
+        }
+        .focus-zoom-cell.focus-zoom-axis {
+            width: 100%; height: 100%;
+            background: transparent; border: none; color: var(--blue-800); font-size: 0.7rem; font-weight: 800; cursor: default;
+        }
+        .focus-zoom-cell .fz-eq { font-size: 7px; font-weight: 700; opacity: 0.8; }
+        .focus-zoom-cell .fz-prod { font-size: 10px; font-weight: 800; }
+        .focus-zoom-cell.focus-zoom-origin { box-shadow: 0 0 0 2px var(--blue-600); }
+
+        .focus-active-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+        .focus-tag-chip {
+            background: var(--amber-100); border: 1px solid var(--amber-400); color: var(--amber-800);
+            font-size: 0.68rem; font-weight: 800; padding: 0.12rem 0.45rem; border-radius: 9999px;
+        }
+        .focus-tag-chip:hover { background: var(--rose-100); border-color: var(--rose-200); color: var(--rose-700); }
+        .btn-clear-focus { background: var(--rose-100); border: 1px solid var(--rose-200); color: var(--rose-700); font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 0.4rem; }
+        .btn-clear-focus:hover { background: var(--rose-200); }
+        .top-questions-row { font-size: 0.92rem; font-weight: 700; color: var(--slate-800); }
+        .settings-divider { height: 1px; background: var(--slate-200); margin: 0.1rem 0; }
+
+        /* Utfällbara matrispaneler i inställningar */
+        .btn-settings-collapsible {
+            width: 100%; background: #fff; border: 1px solid var(--slate-300); color: var(--slate-700);
+            font-size: 0.8rem; font-weight: 700; padding: 0.45rem 0.65rem; justify-content: space-between;
+        }
+        .btn-collapsible-left { display: inline-flex; align-items: center; gap: 0.35rem; }
+        .btn-collapsible-right { display: inline-flex; align-items: center; gap: 0.4rem; }
+        .settings-collapsible-box {
+            background: #fff; border: 1px solid var(--slate-200); border-radius: 0.5rem; padding: 0.5rem;
+            display: flex; flex-direction: column; gap: 0.4rem;
+        }
+        .settings-level-preview-box .m-cell { width: 0.92rem; height: 0.92rem; font-size: 7.5px; transition: opacity 0.15s ease, filter 0.15s ease; }
+        .settings-level-preview-box .m-cell.lvl-disabled { opacity: 0.28; filter: grayscale(0.85); }
+        .level-check-label { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
+        .level-check-label input[type="checkbox"] { width: 0.85rem; height: 0.85rem; accent-color: var(--blue-600); cursor: pointer; margin: 0; }
+        .level-check-label.is-unchecked { opacity: 0.55; }
+
+        .check-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .check-row.static { cursor: default; }
+        .check-left { display: flex; align-items: center; gap: 0.5rem; }
+        .check-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--blue-600); }
+        .settings-input { width: 100%; padding: 0.4rem 0.6rem; border: 1px solid var(--slate-300); border-radius: 0.5rem; font-size: 0.85rem; }
+        .settings-input.num-compact { width: 4.5rem; text-align: center; }
+        .sign-toggle-group { display: inline-flex; border: 1px solid var(--slate-300); border-radius: 0.5rem; overflow: hidden; background: #fff; }
+        .sign-toggle-btn { border: none; background: transparent; font-size: 1rem; font-weight: 800; padding: 0.25rem 0.8rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        .sign-toggle-btn.active { background: var(--blue-600); color: #fff; }
+        .frac-icon { display: inline-flex; flex-direction: column; align-items: center; line-height: 0.85; font-size: 0.62rem; font-weight: 800; }
+        .frac-icon-bar { width: 0.85rem; height: 1.5px; background: currentColor; margin: 1.5px 0; border-radius: 1px; }
+
+        .btn-copy-url { width: 100%; background: var(--blue-100); color: var(--blue-800); font-size: 0.8rem; padding: 0.5rem; }
+        .btn-save-settings { width: 100%; background: var(--emerald-600); color: #fff; font-size: 0.875rem; padding: 0.6rem; }
+        .reset-buttons-row { display: flex; flex-direction: column; gap: 0.4rem; }
+        .btn-reset-settings { width: 100%; background: var(--slate-100); border: 1px solid var(--slate-300); color: var(--slate-700); font-size: 0.78rem; padding: 0.45rem 0.6rem; }
+        .btn-reset-settings:hover { background: var(--rose-100); border-color: var(--rose-200); color: var(--rose-700); }
+
+        .toast-banner {
+            position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
+            background: var(--slate-800); color: #fff; font-size: 0.78rem; font-weight: 600;
+            padding: 0.55rem 1rem; border-radius: 0.75rem; z-index: 60; pointer-events: none;
+            max-width: min(24rem, calc(100vw - 1.5rem)); text-align: center; line-height: 1.3;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+        }
+
+        /* MOBILANPASSNING (iPhone m.fl. smala skärmar <= 430px) */
+        @media (max-width: 430px) {
+            body { padding: 0.35rem; }
+            .app-container { padding: 0.75rem 0.75rem; }
+            .score-card, .matrix-card { padding: 0.45rem 0.45rem; }
+            .matrix-body { gap: 0.35rem; }
+            .grid-11 { grid-template-columns: 0.82rem repeat(10, 1fr); grid-template-rows: 0.82rem repeat(10, 1fr); gap: 1.5px; }
+            .m-cell { width: clamp(0.86rem, 4.0vw, 1.05rem); height: clamp(0.86rem, 4.0vw, 1.05rem); font-size: 8px; }
+            .summary-zoom-panel { padding: 0.25rem; }
+            .summary-zoom-cell { width: clamp(1.6rem, 7.5vw, 1.85rem); height: clamp(1.6rem, 7.5vw, 1.85rem); }
+
+            .modal-overlay { padding: 0.35rem; }
+            .modal-card { padding: 0.65rem; gap: 0.55rem; }
+            .settings-group { padding: 0.5rem; }
+            .settings-collapsible-box { padding: 0.35rem; }
+            .focus-matrices-wrap { padding: 0.28rem; gap: 0.3rem; }
+            .focus-matrices-wrap .grid-11 { grid-template-columns: 0.76rem repeat(10, 1fr); grid-template-rows: 0.76rem repeat(10, 1fr); gap: 1px; }
+            .focus-matrices-wrap .m-cell { width: clamp(0.78rem, 3.6vw, 0.88rem); height: clamp(0.78rem, 3.6vw, 0.88rem); font-size: 7px; }
+            .focus-zoom-panel { padding: 0.24rem; }
+            .focus-zoom-grid { grid-template-columns: 0.88rem repeat(3, 1fr); grid-template-rows: 0.88rem repeat(3, 1fr); gap: 2px; }
+            .focus-zoom-cell { width: clamp(1.54rem, 7.2vw, 1.76rem); height: clamp(1.54rem, 7.2vw, 1.76rem); }
+            #cfg-focusWeight-group .seg-btn { font-size: 0.67rem; padding: 0.28rem 0.36rem; }
+        }
+    </style>
+</head>
+<body>
+
+<main class="app-container">
+    <!-- 1. SIDHUVUD -->
+    <header id="quiz-header" class="quiz-header">
+        <div class="level-bar">
+            <div class="level-badge-group">
+                <span id="level-badge" class="level-badge lvl-2" title="Din stabila träningsnivå">Din nivå: 2 Medel</span>
+                <span id="momentum-dots" class="momentum-dots" title="Framsteg på din nivå"></span>
+            </div>
+            <div class="level-right-group">
+                <span id="question-level-badge" class="question-level-badge lvl-2" title="Aktuell uppgifts svårighetsgrad">Fråga: Nivå 2</span>
+                <button type="button" id="header-settings-btn" class="touch-btn btn-icon" aria-label="Inställningar">⚙️</button>
+            </div>
+        </div>
+        <div id="progress-group" class="progress-group">
+            <div class="progress-labels">
+                <span id="progress-phase-label"></span>
+                <span id="progress-text">Fråga 1 av 12</span>
+            </div>
+            <div class="progress-track">
+                <div id="progress-bar" class="progress-fill" style="width: 10%;"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. ÖVNINGSVY -->
+    <section id="quiz-section" class="quiz-section">
+        <div class="question-area">
+            <div id="question-text" class="question-text"></div>
+            <div id="input-wrapper" class="hidden">
+                <input type="text" inputmode="none" id="answer-input" class="answer-input" readonly placeholder="?" aria-label="Ditt svar">
+            </div>
+            <div id="feedback-text" class="feedback-text"></div>
+        </div>
+
+        <div id="keypad-wrapper" class="keypad-wrapper">
+            <div class="keypad-grid">
+                <button type="button" data-digit="1" class="num-btn touch-btn btn-num">1</button>
+                <button type="button" data-digit="2" class="num-btn touch-btn btn-num">2</button>
+                <button type="button" data-digit="3" class="num-btn touch-btn btn-num">3</button>
+                <button type="button" data-digit="4" class="num-btn touch-btn btn-num">4</button>
+                <button type="button" data-digit="5" class="num-btn touch-btn btn-num">5</button>
+                <button type="button" data-digit="6" class="num-btn touch-btn btn-num">6</button>
+                <button type="button" data-digit="7" class="num-btn touch-btn btn-num">7</button>
+                <button type="button" data-digit="8" class="num-btn touch-btn btn-num">8</button>
+                <button type="button" data-digit="9" class="num-btn touch-btn btn-num">9</button>
+                <button type="button" id="clear-btn" class="touch-btn btn-clear">Rensa</button>
+                <button type="button" data-digit="0" class="num-btn touch-btn btn-num">0</button>
+                <button type="button" id="ok-btn" class="touch-btn btn-ok">OK</button>
+            </div>
+        </div>
+
+        <div id="help-wrapper" class="help-wrapper hidden">
+            <div class="help-box">
+                <div class="help-box-header">
+                    <span id="help-box-label" class="help-box-label">Räkna figurerna</span>
+                    <button type="button" id="toggle-help-mode-btn" class="btn-xray-toggle">🔢 100-ruta</button>
+                </div>
+                <div class="help-box-body">
+                    <div id="help-grid"></div>
+                    <div id="help-100-grid" class="grid-11 help-100-grid hidden"></div>
+                </div>
+            </div>
+            <div class="action-row-3">
+                <button type="button" id="too-hard-btn" class="touch-btn btn-too-hard">För svårt</button>
+                <div></div>
+                <button type="button" id="help-ok-btn" class="touch-btn btn-ok">OK</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. RESULTATVY -->
+    <section id="summary-section" class="summary-section hidden">
+        <div>
+            <div class="summary-header-row">
+                <span id="badge-icon" style="font-size:1.45rem">🏆</span>
+                <h2 class="summary-title">Bra jobbat!</h2>
+            </div>
+            <div class="score-card">
+                <div id="final-score" class="final-score">0 av 12 rätt</div>
+                <div id="max-level-text" class="max-level-text">Nivå 2: Medel • 0 / 55 helgröna</div>
+                <div id="bonus-result-text" class="bonus-result-text hidden"></div>
+            </div>
+        </div>
+
+        <div class="matrix-card">
+            <div class="matrix-header-row">
+                <div id="matrix-title" class="matrix-title"><span id="matrix-title-text">Resultatöversikt</span><span id="matrix-select-hint" class="matrix-select-hint hidden"> (tryck i matrisen för att välja tal)</span></div>
+                <button type="button" id="toggle-xray-btn" class="btn-xray-toggle">📊 Nivåer</button>
+            </div>
+            <div class="matrix-body">
+                <div id="matrix-grid" class="grid-11"></div>
+                <div class="matrix-side-col">
+                    <div id="legend-grid" class="legend-grid"></div>
+                    <div id="summary-zoom-panel" class="summary-zoom-panel hidden">
+                        <button type="button" id="close-summary-zoom-btn" class="btn-close-zoom" title="Visa förklaring">✕</button>
+                        <div id="summary-zoom-grid" class="focus-zoom-grid"></div>
+                    </div>
+                    <button type="button" id="select-grey-btn" class="btn-matrix-quick hidden">⬜ Välj alla gråa</button>
+                    <button type="button" id="select-yellow-btn" class="btn-matrix-quick hidden">🟡 Välj alla gula</button>
+                    <button type="button" id="select-red-btn" class="btn-matrix-quick hidden">🔴 Välj alla röda</button>
+                    <button type="button" id="clear-matrix-sel-btn" class="btn-matrix-quick btn-quick-clear hidden">Rensa</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="summary-actions">
+            <div id="extra-practice-row" class="extra-practice-row hidden">
+                <button type="button" id="more-questions-btn" class="touch-btn btn-more-q">➕ 10 frågor till</button>
+                <button type="button" id="practice-selected-btn" class="touch-btn btn-practice-sel hidden">🎯 Öva valda (0)</button>
+                <button type="button" id="clear-summary-selection-btn" class="touch-btn btn-clear-sel hidden" title="Rensa valda rutor">✕</button>
+            </div>
+            <div id="share-buttons-grid" class="share-buttons-grid"></div>
+            <div class="bottom-row-actions">
+                <button type="button" id="restart-btn" class="touch-btn btn-neutral btn-restart">Starta om</button>
+                <button type="button" id="summary-settings-btn" class="touch-btn btn-neutral btn-summary-settings" aria-label="Inställningar">⚙️</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. FIRNINGSSKÄRM (EXTRASPELET HITTA FAKTORN) -->
+    <section id="celebration-section" class="celebration-section hidden">
+        <div class="celebration-card">
+            <div class="celeb-trophy">🏆</div>
+            <h2 class="celeb-title">FANTASTISKT!</h2>
+            <div id="celeb-subtitle" class="celeb-subtitle">12 av 12 rätt – helt utan hjälp!</div>
+            <p id="celeb-desc" class="celeb-desc"></p>
+        </div>
+        <div class="action-row-3">
+            <button type="button" id="celeb-no-btn" class="touch-btn btn-neutral">Nej tack</button>
+            <div></div>
+            <button type="button" id="celeb-ok-btn" class="touch-btn btn-ok">OK</button>
+        </div>
+    </section>
+
+    <div id="mini-fireworks-layer" class="mini-fireworks-layer" aria-hidden="true"></div>
+</main>
+
+<!-- 5. INSTÄLLNINGSPANEL -->
+<div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title">⚙️ Inställningar</h3>
+            <button type="button" id="close-modal-btn" class="touch-btn btn-icon">✕</button>
+        </div>
+
+        <!-- 1. ANTAL FRÅGOR & SPELLÄGE (ALLRA ÖVERST) -->
+        <div class="settings-group">
+            <div class="check-row static top-questions-row">
+                <span>📝 Antal frågor per omgång</span>
+                <input type="number" id="cfg-totalQuestions" class="settings-input num-compact" min="1" max="100">
+            </div>
+            <div class="settings-divider"></div>
+            <div class="check-row static">
+                <span>🎮 Spelläge</span>
+                <div id="cfg-gameMode-group" class="seg-group">
+                    <button type="button" id="cfg-mode-multiply-btn" class="seg-btn" data-mode="multiply">a · b = ?</button>
+                    <button type="button" class="seg-btn" data-mode="factor">Hitta faktorn</button>
+                    <button type="button" class="seg-btn" data-mode="division">Division</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. SVÅRIGHETSGRADER (KOLLAPSBAR) -->
+        <div class="settings-group">
+            <button type="button" id="toggle-settings-level-btn" class="touch-btn btn-settings-collapsible" aria-expanded="false">
+                <span class="btn-collapsible-left">📊 Svårighetsgrader (<span id="enabled-levels-count">6</span>/6 aktiva)</span>
+                <span id="settings-level-chevron">▾</span>
+            </button>
+            <div id="settings-level-preview-box" class="settings-collapsible-box hidden">
+                <div class="matrix-body">
+                    <div id="settings-level-grid" class="grid-11"></div>
+                    <div id="settings-level-legend" class="legend-grid"></div>
+                </div>
+                <span class="settings-hint">Kryssa i vilka svårighetsnivåer (1–6) som ska vara aktiva. Har du valt minst 2 fokustal kan alla nivåer stängas av så att enbart fokustal tränas.</span>
+            </div>
+        </div>
+
+        <!-- 3. FOKUSTAL (KOLLAPSBAR MATRIS) -->
+        <div class="settings-group">
+            <button type="button" id="toggle-settings-focus-btn" class="touch-btn btn-settings-collapsible" aria-expanded="false">
+                <span class="btn-collapsible-left">🎯 Fokustal (<span id="focus-count">0</span> valda)</span>
+                <span class="btn-collapsible-right">
+                    <span id="settings-focus-chevron">▾</span>
+                </span>
+            </button>
+            <div id="settings-focus-preview-box" class="settings-collapsible-box hidden">
+                <div class="settings-group-header">
+                    <span class="settings-hint">Välj en hel tabell (1–10) eller tryck i rutorna. Finjustera i 3×3-rutan bredvid.</span>
+                    <button type="button" id="clear-focus-btn" class="touch-btn btn-clear-focus hidden">Rensa alla</button>
+                </div>
+                <div class="focus-table-bar">
+                    <span class="focus-table-label">Snabbval hel tabell (tryck igen för att rensa):</span>
+                    <div id="focus-table-btns" class="focus-table-btns"></div>
+                </div>
+                <div class="focus-matrices-wrap">
+                    <div id="focus-main-grid" class="grid-11"></div>
+                    <div id="focus-zoom-panel" class="focus-zoom-panel hidden">
+                        <span class="focus-zoom-label">🔍 Finjustera 3×3</span>
+                        <div id="focus-zoom-grid" class="focus-zoom-grid"></div>
+                    </div>
+                </div>
+                <div class="check-row static">
+                    <span style="font-size:0.76rem">📊 Hur ofta valda tal visas</span>
+                    <div id="cfg-focusWeight-group" class="seg-group">
+                        <button type="button" class="seg-btn" data-weight="2" title="2× vanligare än övriga tal">Lite oftare</button>
+                        <button type="button" class="seg-btn" data-weight="4" title="4× vanligare än övriga tal">Ganska ofta</button>
+                        <button type="button" class="seg-btn" data-weight="10" title="10× vanligare än övriga tal">Mycket ofta</button>
+                        <button type="button" class="seg-btn" data-weight="100" title="Träna enbart på valda fokustal">Endast valda</button>
+                    </div>
+                </div>
+            </div>
+            <div id="focus-active-tags" class="focus-active-tags hidden"></div>
+        </div>
+
+        <!-- 4. SPELSTART & NIVÅAVKÄNNING (KOLLAPSBAR) -->
+        <div class="settings-group">
+            <button type="button" id="toggle-settings-start-btn" class="touch-btn btn-settings-collapsible" aria-expanded="false">
+                <span class="btn-collapsible-left">🏁 Spelstart & Nivåavkänning</span>
+                <span id="settings-start-chevron">▾</span>
+            </button>
+            <div id="settings-start-box" class="settings-collapsible-box hidden">
+                <div class="check-row static"><span>🎯 Startnivå (om ej sparad)</span><input type="number" id="cfg-startLevel" class="settings-input num-compact" min="1" max="6"></div>
+                <div class="check-row static"><span>⚡ Rätt vid start för nivåhopp</span><input type="number" id="cfg-calibrationStreak" class="settings-input num-compact" min="1" max="10"></div>
+                <div class="check-row static"><span>📶 Storlek på nivåhopp vid start</span><input type="number" id="cfg-calibrationStep" class="settings-input num-compact" min="1" max="5"></div>
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-rememberLevel"><span>🧠 Kom ihåg nivå mellan omgångar</span></span></label>
+            </div>
+        </div>
+
+        <!-- 5. ANPASSNING & SÄKERHET (KOLLAPSBAR) -->
+        <div class="settings-group">
+            <button type="button" id="toggle-settings-general-btn" class="touch-btn btn-settings-collapsible" aria-expanded="false">
+                <span class="btn-collapsible-left">🛠️ Nivåsteg, visning & säkerhet</span>
+                <span id="settings-general-chevron">▾</span>
+            </button>
+            <div id="settings-general-box" class="settings-collapsible-box hidden">
+                <div class="check-row static"><span>🚀 Rätt på 1:a försöket för nivå +1</span><input type="number" id="cfg-levelUpStreak" class="settings-input num-compact" min="1" max="10"></div>
+                <div class="check-row static"><span>📉 Tunga uppgifter för nivå -1</span><input type="number" id="cfg-levelDownThreshold" class="settings-input num-compact" min="1" max="10"></div>
+                <div class="check-row static">
+                    <span>✖️ Multiplikationstecken</span>
+                    <div class="sign-toggle-group">
+                        <button type="button" id="cfg-sign-dot" class="sign-toggle-btn" data-sign="·">·</button>
+                        <button type="button" id="cfg-sign-cross" class="sign-toggle-btn" data-sign="×">×</button>
+                    </div>
+                </div>
+                <div class="check-row static">
+                    <span>➗ Divisionstecken</span>
+                    <div class="sign-toggle-group">
+                        <button type="button" id="cfg-divsign-frac" class="sign-toggle-btn" data-divsign="frac" title="Vågrätt divisionstecken (bråkstreck)"><span class="frac-icon"><span>a</span><span class="frac-icon-bar"></span><span>b</span></span></button>
+                        <button type="button" id="cfg-divsign-obelus" class="sign-toggle-btn" data-divsign="÷">÷</button>
+                        <button type="button" id="cfg-divsign-slash" class="sign-toggle-btn" data-divsign="/">/</button>
+                    </div>
+                </div>
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-fireworksEnabled"><span>🎆 Fyrverkeri vid rätt svar</span></span></label>
+                <div class="check-row static"><span>⏱️ Fördröjning vid rätt svar (sek)</span><input type="number" id="cfg-correctDelaySec" class="settings-input num-compact" min="0.1" max="5" step="0.1"></div>
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-allowExtraPractice"><span>🧹 Tillåt extra övning på resultatskärmen</span></span></label>
+                <div id="cfg-extraQuestions-row" class="check-row static"><span>➕ Antal frågor vid "frågor till"</span><input type="number" id="cfg-extraQuestionsCount" class="settings-input num-compact" min="1" max="100"></div>
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-showSettingsInQuiz"><span>⚙️ Visa inställningar under övning</span></span></label>
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-adultLockEnabled"><span>🔒 Kräv vuxenlås för inställningar</span></span></label>
+            </div>
+        </div>
+
+        <!-- 6. SKICKA/DELA RESULTATET (KOLLAPSBAR) -->
+        <div class="settings-group">
+            <button type="button" id="toggle-settings-share-btn" class="touch-btn btn-settings-collapsible" aria-expanded="false">
+                <span class="btn-collapsible-left">📤 Skicka/dela resultatet<span id="share-active-badge"></span></span>
+                <span id="settings-share-chevron">▾</span>
+            </button>
+            <div id="settings-share-box" class="settings-collapsible-box hidden">
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-emailEnabled"><span>✉️ E-post</span></span></label>
+                <input type="email" id="cfg-emailTo" class="settings-input" placeholder="namn@exempel.se">
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-whatsappEnabled"><span>💬 WhatsApp</span></span></label>
+                <input type="tel" id="cfg-whatsappTo" class="settings-input" placeholder="46701234567">
+                <label class="check-row"><span class="check-left"><input type="checkbox" id="cfg-shareDialogEnabled"><span>📱 Dela resultat (systemdialog)</span></span></label>
+            </div>
+        </div>
+
+        <button type="button" id="copy-url-btn" class="touch-btn btn-copy-url">🔗 Kopiera delningslänk</button>
+        <button type="button" id="save-settings-btn" class="touch-btn btn-save-settings">Spara inställningar</button>
+        <div class="reset-buttons-row">
+            <button type="button" id="reset-share-btn" class="touch-btn btn-reset-settings hidden">🔄 Återställ till delningsinställningar</button>
+            <button type="button" id="reset-default-btn" class="touch-btn btn-reset-settings">🗑️ Återställ till standardinställningar</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-banner" class="toast-banner hidden"></div>
+
+<script>
+// ==========================================
+// ANPASSNINGSBAR FÖRDELNING AV FRÅGANS NIVÅ
+// ==========================================
+const QUESTION_MIX_CONFIG = {
+    sameLevelWeight: 42,
+    stretchWeight: 26,
+    oneBelowWeight: 24,
+    twoBelowWeight: 12,
+    deeperBaseWeight: 6,
+    momentumGainEasier: 0.5,
+    momentumGainSame: 1.0,
+    momentumGainHarder: 2.0
+};
+
+const STORAGE_KEY = "multiplikationsapp_adaptive_v3";
+const ESTIMATED_LVL_KEY = "multiplikationsapp_est_level";
+const HELP_MODE_KEY = "multiplikationsapp_help_mode";
+const BONUS_COUNT = 6;
+const WRONG_FLASH_MS = 850;
+const HELP_ICONS = [
+    { emoji: "🍎", plural: "äpplena" },
+    { emoji: "⭐", plural: "stjärnorna" },
+    { emoji: "🚀", plural: "raketerna" },
+    { emoji: "🐶", plural: "hundarna" },
+    { emoji: "⚽", plural: "fotbollarna" },
+    { emoji: "🍓", plural: "jordgubbarna" },
+    { emoji: "🎈", plural: "ballongerna" },
+    { emoji: "🐱", plural: "katterna" },
+    { emoji: "🌼", plural: "blommorna" },
+    { emoji: "🍩", plural: "munkarna" },
+    { emoji: "🚗", plural: "bilarna" },
+    { emoji: "🐢", plural: "sköldpaddorna" }
+];
+
+const DEFAULT_SETTINGS = {
+    adultLockEnabled: false,
+    showSettingsInQuiz: false,
+    allowExtraPractice: true,
+    extraQuestionsCount: 10,
+    gameMode: "multiply",
+    totalQuestions: 12,
+    startLevel: 2,
+    calibrationStreak: 1,
+    calibrationStep: 1,
+    levelUpStreak: 3,
+    levelDownThreshold: 2,
+    rememberLevel: true,
+    enabledLevels: [1, 2, 3, 4, 5, 6],
+    multSign: "·",
+    divSign: "frac",
+    fireworksEnabled: true,
+    correctDelaySec: 0.8,
+    focusPairs: [],
+    focusWeight: 4,
+    emailEnabled: false,
+    emailTo: "",
+    whatsappEnabled: false,
+    whatsappTo: "",
+    shareDialogEnabled: false
+};
+
+const LEVELS = {
+    1: { name: "Nivå 1: Start", css: "lvl-1" },
+    2: { name: "Nivå 2: Medel", css: "lvl-2" },
+    3: { name: "Nivå 3: Utmaning", css: "lvl-3" },
+    4: { name: "Nivå 4: Klurig", css: "lvl-4" },
+    5: { name: "Nivå 5: Mästare", css: "lvl-5" },
+    6: { name: "Nivå 6: Expert", css: "lvl-6" }
+};
+
+const DIFFICULTY_MATRIX = {
+    "1,1":1,"1,2":1,"1,3":1,"1,4":1,"1,5":1,"1,6":1,"1,7":1,"1,8":1,"1,9":1,"1,10":1,
+    "2,2":1,"2,3":1,"2,4":2,"2,5":2,"2,6":3,"2,7":3,"2,8":3,"2,9":3,"2,10":2,
+    "3,3":2,"3,4":3,"3,5":3,"3,6":4,"3,7":4,"3,8":4,"3,9":4,"3,10":2,
+    "4,4":3,"4,5":3,"4,6":4,"4,7":4,"4,8":5,"4,9":5,"4,10":2,
+    "5,5":3,"5,6":3,"5,7":3,"5,8":3,"5,9":3,"5,10":2,
+    "6,6":4,"6,7":5,"6,8":5,"6,9":6,"6,10":2,
+    "7,7":5,"7,8":6,"7,9":6,"7,10":2,
+    "8,8":6,"8,9":6,"8,10":2,"9,9":5,"9,10":2,"10,10":2
+};
+
+let settings = { ...DEFAULT_SETTINGS };
+const questionPools = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+for (let a = 1; a <= 10; a++) {
+    for (let b = 1; b <= 10; b++) {
+        questionPools[DIFFICULTY_MATRIX[`${Math.min(a,b)},${Math.max(a,b)}`] || 1].push([a, b]);
+    }
+}
+
+const state = {
+    totalAnswered: 0,
+    roundQuestionTarget: 12,
+    score: 0,
+    currentLevel: 2,
+    maxLevelReached: 2,
+    currentQuestionLevel: 2,
+    isCurrentQuestionFocus: false,
+    momentum: 0,
+    calibrationProgress: 0,
+    isCalibrating: true,
+    justLeveledDown: false,
+    currentAttempts: 0,
+    num1: 1,
+    num2: 1,
+    isWaiting: false,
+    isWrongFlash: false,
+    lastWrongAnswer: null,
+    isTooHardRevealed: false,
+    tooHardSnapshot: null,
+    usedOneMoreChance: false,
+    helpUsedOnCurrent: false,
+    anyHelpUsedInGame: false,
+    isHelpVisible: false,
+    helpViewMode: "figures",
+    helpCurrentIcon: HELP_ICONS[0],
+    help100Focus: null,
+    matrixViewMode: "status",
+    summarySelectedPairs: new Set(),
+    summaryZoomCenter: null,
+    summaryLastTapped: null,
+    customPracticeQueue: [],
+    isExtraRound: false,
+    isBonusMode: false,
+    bonusQuestion: 0,
+    bonusAnswered: 0,
+    bonusScore: 0,
+    bonusCompleted: false,
+    bonusOffered: false,
+    missingFactorSide: "first",
+    divisionDivisorSide: "second",
+    pairHistory: {},
+    cooldownPairs: {}
+};
+
+let nextTimer = null;
+let wrongFlashTimer = null;
+let formFocusPairs = new Set();
+let formEnabledLevels = new Set([1, 2, 3, 4, 5, 6]);
+let focusZoomCenter = null;
+let focusLastTapped = null;
+let formSign = "·";
+let formDivSign = "frac";
+let formFocusWeight = 4;
+let formGameMode = "multiply";
+const $ = (id) => document.getElementById(id);
+
+// ==========================================
+// HJÄLPFUNKTIONER & ADAPTIV SPELMOTOR
+// ==========================================
+const pairKey = (a, b) => `${Math.min(a, b)},${Math.max(a, b)}`;
+const parseKey = (k) => {
+    const [a, b] = String(k).split(",").map(Number);
+    return (a >= 1 && a <= 10 && b >= 1 && b <= 10) ? [Math.min(a, b), Math.max(a, b)] : null;
+};
+const cellLevel = (r, c) => DIFFICULTY_MATRIX[pairKey(r, c)] || 1;
+const cellStatus = (r, c) => {
+    const d = state.pairHistory[pairKey(r, c)];
+    if (!d) return "none";
+    if (d.correct > 0 && d.wrong > 0) return "both";
+    return d.correct > 0 ? "correct" : d.wrong > 0 ? "wrong" : "none";
+};
+
+function getValidFocusPairs() {
+    return (settings.focusPairs || []).map(parseKey).filter(Boolean);
+}
+
+function getActiveLevels() {
+    if (!Array.isArray(settings.enabledLevels)) return [1, 2, 3, 4, 5, 6];
+    const valid = settings.enabledLevels
+        .map(Number)
+        .filter(l => l >= 1 && l <= 6);
+    const unique = Array.from(new Set(valid)).sort((a, b) => a - b);
+    if (unique.length === 0) {
+        return getValidFocusPairs().length >= 2 ? [] : [1, 2, 3, 4, 5, 6];
+    }
+    return unique;
+}
+
+const isFocusOnlyMode = () => getActiveLevels().length === 0 && getValidFocusPairs().length >= 2;
+
+function getNextEnabledLevel(curr, step = 1) {
+    const active = getActiveLevels();
+    const higher = active.filter(l => l > curr);
+    if (!higher.length) return curr;
+    return higher[Math.min(step - 1, higher.length - 1)];
+}
+
+function getPrevEnabledLevel(curr) {
+    const active = getActiveLevels();
+    const lower = active.filter(l => l < curr);
+    return lower.length ? lower[lower.length - 1] : curr;
+}
+
+function getInitialStartLevel() {
+    const active = getActiveLevels();
+    if (!active.length) return 2;
+    if (settings.rememberLevel) {
+        try {
+            const saved = parseInt(localStorage.getItem(ESTIMATED_LVL_KEY), 10);
+            if (saved >= 1 && saved <= 6) {
+                const target = Math.max(1, saved - 1);
+                const candidates = active.filter(l => l <= target);
+                return candidates.length ? candidates[candidates.length - 1] : active[0];
+            }
+        } catch (_) {}
+    }
+    const desired = Math.min(6, Math.max(1, Number(settings.startLevel) || 2));
+    if (active.includes(desired)) return desired;
+    const candidates = active.filter(l => l <= desired);
+    return candidates.length ? candidates[candidates.length - 1] : active[0];
+}
+
+function saveEstimatedLevel(lvl) {
+    if (!settings.rememberLevel || isFocusOnlyMode()) return;
+    try { localStorage.setItem(ESTIMATED_LVL_KEY, String(Math.min(6, Math.max(1, lvl)))); } catch (_) {}
+}
+
+function renderMatrix11(container, sign, renderCell) {
+    container.innerHTML = "";
+    const add = (cls, txt, r, c) => {
+        const div = document.createElement("div");
+        div.className = `m-cell ${cls}`;
+        div.textContent = txt;
+        if (r) renderCell(div, r, c);
+        container.appendChild(div);
+    };
+    add("m-axis", sign);
+    for (let c = 1; c <= 10; c++) add("m-axis", c);
+    for (let r = 1; r <= 10; r++) {
+        add("m-axis", r);
+        for (let c = 1; c <= 10; c++) add("", "", r, c);
+    }
+}
+
+function evaluateTaskOutcome({ wasTooHard }) {
+    const key = pairKey(state.num1, state.num2);
+    if (!state.pairHistory[key]) state.pairHistory[key] = { correct: 0, wrong: 0 };
+
+    const active = getActiveLevels();
+    if (active.length === 0) {
+        state.isCalibrating = false;
+        if (wasTooHard) {
+            state.pairHistory[key].wrong++;
+            state.cooldownPairs[key] = state.totalAnswered + 3;
+            return "keep";
+        }
+        if (state.currentAttempts === 1 && !state.helpUsedOnCurrent) {
+            const wasWrongBefore = state.pairHistory[key].wrong > 0;
+            state.pairHistory[key].correct++;
+            state.pairHistory[key].wrong = 0;
+            state.cooldownPairs[key] = state.totalAnswered + 2;
+            return wasWrongBefore ? "polished" : "keep";
+        }
+        state.pairHistory[key].wrong++;
+        if (state.usedOneMoreChance || state.helpUsedOnCurrent) {
+            state.pairHistory[key].correct = Math.max(1, state.pairHistory[key].correct);
+        }
+        state.cooldownPairs[key] = state.totalAnswered + 2;
+        return "keep";
+    }
+
+    const minActive = active[0];
+    const maxActive = active[active.length - 1];
+    const qLvl = cellLevel(state.num1, state.num2);
+    const diff = qLvl - state.currentLevel;
+
+    if (wasTooHard) {
+        state.isCalibrating = false;
+        state.pairHistory[key].wrong++;
+        state.cooldownPairs[key] = Infinity;
+
+        if (diff > 0) {
+            return "stretch_shield";
+        }
+
+        state.momentum = 0;
+        if (state.currentLevel > minActive) {
+            state.currentLevel = getPrevEnabledLevel(state.currentLevel);
+            state.justLeveledDown = true;
+            return "level_down";
+        }
+        return "keep";
+    }
+
+    if (state.currentAttempts === 1 && !state.helpUsedOnCurrent) {
+        const wasWrongBefore = state.pairHistory[key].wrong > 0;
+        state.pairHistory[key].correct++;
+        state.pairHistory[key].wrong = 0;
+        state.cooldownPairs[key] = state.totalAnswered + 5;
+
+        if (state.isCalibrating && diff >= 0) {
+            if (state.currentLevel < maxActive) {
+                const reqStreak = Math.min(10, Math.max(1, Number(settings.calibrationStreak) || 1));
+                const stepSize = Math.min(5, Math.max(1, Number(settings.calibrationStep) || 2));
+                state.calibrationProgress++;
+                if (state.calibrationProgress >= reqStreak) {
+                    state.calibrationProgress = 0;
+                    state.currentLevel = getNextEnabledLevel(state.currentLevel, stepSize);
+                    state.maxLevelReached = Math.max(state.maxLevelReached, state.currentLevel);
+                    if (state.currentLevel >= maxActive) state.isCalibrating = false;
+                    return "calibrated_up";
+                }
+                return wasWrongBefore ? "polished" : "keep";
+            }
+            state.calibrationProgress = 0;
+            state.isCalibrating = false;
+        }
+
+        const gain = diff > 0
+            ? QUESTION_MIX_CONFIG.momentumGainHarder
+            : (diff < 0 ? QUESTION_MIX_CONFIG.momentumGainEasier : QUESTION_MIX_CONFIG.momentumGainSame);
+
+        state.momentum = Math.max(gain, state.momentum + gain);
+        if (state.momentum >= settings.levelUpStreak && state.currentLevel < maxActive) {
+            state.currentLevel = getNextEnabledLevel(state.currentLevel, 1);
+            state.maxLevelReached = Math.max(state.maxLevelReached, state.currentLevel);
+            state.momentum = 0;
+            return "level_up";
+        }
+        return wasWrongBefore ? "polished" : "keep";
+    }
+
+    if (state.currentAttempts <= 2 && state.helpUsedOnCurrent) {
+        state.isCalibrating = false;
+        state.pairHistory[key].correct = Math.max(1, state.pairHistory[key].correct);
+        state.pairHistory[key].wrong++;
+        state.cooldownPairs[key] = state.totalAnswered + 3;
+        return "keep";
+    }
+
+    state.isCalibrating = false;
+    state.pairHistory[key].wrong++;
+    if (state.usedOneMoreChance || state.helpUsedOnCurrent) {
+        state.pairHistory[key].correct = Math.max(1, state.pairHistory[key].correct);
+    }
+    state.cooldownPairs[key] = state.totalAnswered + 4;
+
+    if (diff > 0) {
+        return "stretch_shield";
+    }
+
+    const penalty = diff < 0 ? 1.5 : 1.0;
+    state.momentum = Math.min(-penalty, state.momentum - penalty);
+
+    if (Math.abs(state.momentum) >= settings.levelDownThreshold && state.currentLevel > minActive) {
+        state.currentLevel = getPrevEnabledLevel(state.currentLevel);
+        state.momentum = 0;
+        state.justLeveledDown = true;
+        return "level_down";
+    }
+    return "keep";
+}
+
+function pickRandom(pool, excludeKey) {
+    const notCooling = pool.filter(([a, b]) => {
+        const k = pairKey(a, b);
+        return k !== excludeKey && (state.cooldownPairs[k] || 0) <= state.totalAnswered;
+    });
+    if (notCooling.length) return notCooling[Math.floor(Math.random() * notCooling.length)];
+
+    const notSame = pool.filter(([a, b]) => pairKey(a, b) !== excludeKey);
+    const candidates = notSame.length ? notSame : pool;
+    let minCd = Infinity;
+    candidates.forEach(([a, b]) => {
+        const cd = state.cooldownPairs[pairKey(a, b)] || 0;
+        if (cd < minCd) minCd = cd;
+    });
+    const oldest = candidates.filter(([a, b]) => (state.cooldownPairs[pairKey(a, b)] || 0) === minCd);
+    return oldest[Math.floor(Math.random() * oldest.length)];
+}
+
+function hasAlternativePair(pool, excludeKey) {
+    return pool.some(([a, b]) => pairKey(a, b) !== excludeKey);
+}
+
+function pickBestFromPool(pool, prevKey, { includeCoolingReview = false } = {}) {
+    const dueReview = pool.filter(([a, b]) => {
+        const st = cellStatus(a, b);
+        const ready = includeCoolingReview || (state.cooldownPairs[pairKey(a, b)] || 0) <= state.totalAnswered;
+        return (st === "wrong" || st === "both") && ready;
+    });
+    if (hasAlternativePair(dueReview, prevKey)) return pickRandom(dueReview, prevKey);
+
+    const untested = pool.filter(([a, b]) => cellStatus(a, b) === "none");
+    if (hasAlternativePair(untested, prevKey)) return pickRandom(untested, prevKey);
+
+    const anyUnmastered = pool.filter(([a, b]) => cellStatus(a, b) !== "correct");
+    if (hasAlternativePair(anyUnmastered, prevKey)) return pickRandom(anyUnmastered, prevKey);
+
+    return pickRandom(pool, prevKey);
+}
+
+function pickFromLevelPool(targetLvl, prevKey, preferMastered = false) {
+    const pool = questionPools[targetLvl] || questionPools[1];
+    if (preferMastered) {
+        const mastered = pool.filter(([a, b]) => cellStatus(a, b) === "correct");
+        return pickRandom(hasAlternativePair(mastered, prevKey) ? mastered : pool, prevKey);
+    }
+    return pickBestFromPool(pool, prevKey);
+}
+
+function pickWeightedTargetLevel(active, myLvl, prevKey) {
+    const stretchLvl = getNextEnabledLevel(myLvl, 1);
+
+    const weighted = active.map(lvl => {
+        let w = QUESTION_MIX_CONFIG.deeperBaseWeight;
+        if (lvl === myLvl) w = QUESTION_MIX_CONFIG.sameLevelWeight;
+        else if (lvl === stretchLvl && stretchLvl > myLvl) w = QUESTION_MIX_CONFIG.stretchWeight;
+        else if (lvl < myLvl) {
+            const stepsBelow = active.filter(x => x >= lvl && x < myLvl).length;
+            if (stepsBelow === 1) w = QUESTION_MIX_CONFIG.oneBelowWeight;
+            else if (stepsBelow === 2) w = QUESTION_MIX_CONFIG.twoBelowWeight;
+            else w = Math.max(2, QUESTION_MIX_CONFIG.deeperBaseWeight - (stepsBelow - 3));
+        }
+
+        // Ge en liten bonus om nivån har oklarade tal kvar, i stället för att stänga av klara nivåer
+        const hasUnmastered = (questionPools[lvl] || []).some(
+            ([a, b]) => cellStatus(a, b) !== "correct" && pairKey(a, b) !== prevKey
+        );
+        if (hasUnmastered) w *= 1.35;
+
+        return { lvl, w };
+    });
+
+    const totalW = weighted.reduce((sum, item) => sum + item.w, 0) || 1;
+    let r = Math.random() * totalW;
+    for (const item of weighted) {
+        r -= item.w;
+        if (r <= 0) return item.lvl;
+    }
+    return weighted[weighted.length - 1].lvl;
+}
+
+function normalizeFocusMultiplier(raw) {
+    const val = Number(raw);
+    if (!Number.isFinite(val)) return 4;
+    if (val === 100) return 100;
+    // Bakåtkompatibilitet för gamla procentvärden (25/40/70)
+    if (val === 25) return 2;
+    if (val === 40) return 4;
+    if (val === 70) return 10;
+    if ([2, 4, 10].includes(val)) return val;
+    return 4;
+}
+
+function getFocusTriggerProbability(focusCount, activeLevels) {
+    if (focusCount <= 0) return 0;
+    const mult = normalizeFocusMultiplier(settings.focusWeight);
+    if (mult >= 100) return 1;
+
+    // Räkna unika talpar på de aktiva nivåerna (standard 55 st vid alla nivåer)
+    let totalPoolPairs = 0;
+    for (const lvl of activeLevels) {
+        totalPoolPairs += (questionPools[lvl]?.length || 0) / 2;
+    }
+    const totalPairs = Math.max(focusCount, Math.round(totalPoolPairs) || 55);
+    const otherPairs = Math.max(0, totalPairs - focusCount);
+    if (otherPairs === 0) return 1;
+
+    return (focusCount * mult) / (focusCount * mult + otherPairs);
+}
+
+function pickNextPair(prevKey) {
+    const active = getActiveLevels();
+    const focus = getValidFocusPairs();
+
+    if (active.length === 0 && focus.length) {
+        const [a, b] = pickBestFromPool(focus, prevKey);
+        return Math.random() < 0.5 ? [a, b] : [b, a];
+    }
+
+    const myLvl = active.includes(state.currentLevel) ? state.currentLevel : active[0];
+
+    const weightProb = getFocusTriggerProbability(focus.length, active);
+    if (hasAlternativePair(focus, prevKey) && Math.random() < weightProb) {
+        const [a, b] = pickBestFromPool(focus, prevKey);
+        return Math.random() < 0.5 ? [a, b] : [b, a];
+    }
+
+    if (state.justLeveledDown) {
+        state.justLeveledDown = false;
+        const boostLvl = getPrevEnabledLevel(myLvl);
+        return pickFromLevelPool(boostLvl, prevKey, true);
+    }
+
+    if (state.isCalibrating) {
+        return pickFromLevelPool(myLvl, prevKey, false);
+    }
+
+    const targetLvl = pickWeightedTargetLevel(active, myLvl, prevKey);
+    return pickFromLevelPool(targetLvl, prevKey, false);
+}
+
+// ==========================================
+// SPELFLÖDE & UI
+// ==========================================
+function setScreen(name) {
+    clearCelebrationFireworks();
+    $("quiz-header").classList.toggle("hidden", name !== "quiz");
+    $("quiz-section").classList.toggle("hidden", name !== "quiz");
+    $("summary-section").classList.toggle("hidden", name !== "summary");
+    $("celebration-section").classList.toggle("hidden", name !== "celebration");
+}
+
+function setFeedback(txt, cls = "") {
+    const el = $("feedback-text");
+    el.textContent = txt;
+    el.className = `feedback-text ${cls}`.trim();
+}
+
+function showWrongAttemptFeedback() {
+    if (state.lastWrongAnswer === null) {
+        setFeedback("");
+        return;
+    }
+    const el = $("feedback-text");
+    el.className = "feedback-text text-warn";
+    el.innerHTML = `<span>Ditt svar (som inte var rätt):</span><span class="text-wrong">${state.lastWrongAnswer}</span>`;
+}
+
+function renderMomentumDots() {
+    const container = $("momentum-dots");
+    const active = getActiveLevels();
+    if (state.isBonusMode || active.length === 0 || state.currentLevel >= active[active.length - 1]) {
+        container.innerHTML = "";
+        return;
+    }
+    if (state.isCalibrating) {
+        const reqStreak = Math.min(10, Math.max(1, Number(settings.calibrationStreak) || 1));
+        if (reqStreak === 1) {
+            container.innerHTML = `<span class="m-dot calibrating" title="Känner av din nivå..."></span>`;
+        } else {
+            let dotsHtml = "";
+            for (let i = 0; i < reqStreak; i++) {
+                const cls = i < state.calibrationProgress ? " calibrating" : "";
+                dotsHtml += `<span class="m-dot${cls}" title="Känner av din nivå (${state.calibrationProgress}/${reqStreak})"></span>`;
+            }
+            container.innerHTML = dotsHtml;
+        }
+        return;
+    }
+    const maxDots = settings.levelUpStreak;
+    const val = Math.max(0, Math.min(maxDots, state.momentum));
+    let html = "";
+    for (let i = 0; i < maxDots; i++) {
+        const cls = val >= i + 1 ? " filled" : (val >= i + 0.5 ? " half" : "");
+        html += `<span class="m-dot${cls}"></span>`;
+    }
+    container.innerHTML = html;
+}
+
+const isFactorChallenge = () => state.isBonusMode || settings.gameMode === "factor";
+
+function updateHeader() {
+    const btn = $("header-settings-btn");
+    const qBadge = $("question-level-badge");
+    const isDivisionMode = !state.isBonusMode && settings.gameMode === "division";
+    $("progress-group").classList.toggle("below-bar", isDivisionMode);
+
+    if (state.isBonusMode) {
+        $("progress-phase-label").textContent = "Extraspel";
+        $("progress-text").textContent = `${state.bonusQuestion} / ${BONUS_COUNT}`;
+        $("progress-bar").style.width = `${(state.bonusQuestion / BONUS_COUNT) * 100}%`;
+        $("level-badge").textContent = "Hitta faktorn";
+        $("level-badge").className = "level-badge lvl-bonus";
+        $("momentum-dots").innerHTML = "";
+        qBadge.classList.add("hidden");
+        btn.classList.remove("hidden");
+        btn.textContent = "✕";
+        btn.classList.add("btn-exit-bonus");
+    } else {
+        const modePrefix = state.customPracticeQueue.length > 0
+            ? "Valda tal • "
+            : (settings.gameMode === "factor" ? "Hitta faktorn • " : "");
+        const target = Math.max(1, state.roundQuestionTarget);
+        const focusOnly = isFocusOnlyMode();
+        $("progress-phase-label").textContent = modePrefix + (!focusOnly && state.isCalibrating ? "Anpassar din nivå..." : "");
+        $("progress-text").textContent = `Fråga ${state.totalAnswered} av ${target}`;
+        $("progress-bar").style.width = `${Math.min(100, (state.totalAnswered / target) * 100)}%`;
+
+        if (focusOnly) {
+            $("level-badge").textContent = "🎯 Endast fokustal";
+            $("level-badge").className = "level-badge lvl-bonus";
+        } else {
+            const lvl = LEVELS[state.currentLevel] || LEVELS[1];
+            const shortName = lvl.name.replace(/^Nivå\s*/, "");
+            $("level-badge").textContent = `Din nivå: ${shortName}`;
+            $("level-badge").className = `level-badge ${lvl.css}`;
+        }
+        renderMomentumDots();
+
+        const qLvl = state.currentQuestionLevel || cellLevel(state.num1, state.num2);
+        const focusIcon = state.isCurrentQuestionFocus ? "🎯 " : "";
+        qBadge.textContent = `${focusIcon}Fråga: Nivå ${qLvl}`;
+        qBadge.className = `question-level-badge lvl-${qLvl}`;
+        qBadge.classList.remove("hidden");
+
+        if (state.isExtraRound) {
+            btn.classList.remove("hidden");
+            btn.textContent = "✕";
+            btn.title = "Avbryt extra frågor";
+            btn.classList.add("btn-exit-bonus");
+        } else {
+            btn.textContent = "⚙️";
+            btn.title = "Inställningar";
+            btn.classList.remove("btn-exit-bonus");
+            btn.classList.toggle("hidden", !settings.showSettingsInQuiz);
+        }
+    }
+}
+
+function exitHelpAndRetry() {
+    if (!state.isHelpVisible || state.isWaiting || state.isTooHardRevealed) return;
+    toggleHelp(false);
+    $("answer-input").value = "";
+    renderCurrentQuestion();
+    showWrongAttemptFeedback();
+}
+
+function renderBonusEquation() {
+    const prod = state.num1 * state.num2;
+    const val = $("answer-input").value || "?";
+    const s = settings.multSign;
+    const wrongCls = state.isWrongFlash ? " is-wrong-flash" : "";
+    const showRetryBtn = state.isHelpVisible && !state.isTooHardRevealed;
+    const blankHtml = showRetryBtn
+        ? `<button type="button" id="inline-retry-btn" class="inline-retry-btn is-factor-blank">OK</button>`
+        : `<span class="inline-blank${wrongCls}">${val}</span>`;
+
+    $("question-text").innerHTML = state.missingFactorSide === "first"
+        ? `${blankHtml}<span>${s} ${state.num2} = ${prod}</span>`
+        : `<span>${state.num1} ${s}</span>${blankHtml}<span>= ${prod}</span>`;
+
+    const retryBtn = $("inline-retry-btn");
+    if (retryBtn) retryBtn.onclick = exitHelpAndRetry;
+    updateOkButtonState();
+}
+
+function setTooHardButtonMode(isRetryMode) {
+    const btn = $("too-hard-btn");
+    if (!btn) return;
+    btn.textContent = isRetryMode ? "En chans till!" : "För svårt";
+    btn.classList.toggle("btn-one-more-chance", !!isRetryMode);
+}
+
+function loadHelpViewMode() {
+    try {
+        const saved = localStorage.getItem(HELP_MODE_KEY);
+        if (saved === "grid100" || saved === "figures") {
+            state.helpViewMode = saved;
+        }
+    } catch (_) {}
+}
+
+function saveHelpViewMode(mode) {
+    state.helpViewMode = mode;
+    try { localStorage.setItem(HELP_MODE_KEY, mode); } catch (_) {}
+}
+
+function updateOkButtonState() {
+    const okBtn = $("ok-btn");
+    if (!okBtn) return;
+    const isEmpty = !$("answer-input").value;
+    const showAsHelp = isEmpty && !state.isWaiting && !state.isWrongFlash && !state.isTooHardRevealed && !state.isHelpVisible;
+    okBtn.textContent = showAsHelp ? "Hjälp" : "OK";
+    okBtn.classList.toggle("is-help-action", showAsHelp);
+}
+
+function toggleHelp(show) {
+    state.isHelpVisible = show;
+    if (show) {
+        state.helpUsedOnCurrent = true;
+        state.anyHelpUsedInGame = true;
+    } else if (!state.isTooHardRevealed) {
+        setTooHardButtonMode(false);
+    }
+    $("keypad-wrapper").classList.toggle("hidden", show);
+    $("help-wrapper").classList.toggle("hidden", !show);
+    renderCurrentQuestion();
+}
+
+function openHelpManually() {
+    if (state.isWaiting || state.isWrongFlash || state.isTooHardRevealed || state.isHelpVisible) return;
+    state.help100Focus = null;
+    state.helpCurrentIcon = HELP_ICONS[Math.floor(Math.random() * HELP_ICONS.length)];
+    renderVisualHelp();
+    toggleHelp(true);
+    showWrongAttemptFeedback();
+}
+
+function toggleHelpViewMode() {
+    const nextMode = state.helpViewMode === "grid100" ? "figures" : "grid100";
+    saveHelpViewMode(nextMode);
+    renderVisualHelp();
+}
+
+function isFullFocusTableSelected(n) {
+    const focusSet = new Set(settings.focusPairs || []);
+    for (let i = 1; i <= 10; i++) {
+        if (!focusSet.has(pairKey(n, i))) return false;
+    }
+    return true;
+}
+
+function chooseDivisionDivisorSide(a, b) {
+    if (a === b) return "second";
+    const aFull = isFullFocusTableSelected(a);
+    const bFull = isFullFocusTableSelected(b);
+    if (aFull && !bFull) return "first";
+    if (bFull && !aFull) return "second";
+    return Math.random() < 0.5 ? "first" : "second";
+}
+
+function getDivisionParts() {
+    const dividend = state.num1 * state.num2;
+    const divisor = state.divisionDivisorSide === "first" ? state.num1 : state.num2;
+    const quotient = state.divisionDivisorSide === "first" ? state.num2 : state.num1;
+    return { dividend, divisor, quotient };
+}
+
+function renderCurrentQuestion() {
+    $("input-wrapper").classList.add("hidden");
+    if (state.isBonusMode || settings.gameMode === "factor") {
+        renderBonusEquation();
+        return;
+    }
+
+    const rawVal = $("answer-input").value;
+    const val = rawVal || "?";
+    const wrongCls = state.isWrongFlash ? " is-wrong-flash" : "";
+    const showRetryBtn = state.isHelpVisible && !state.isTooHardRevealed;
+    const answerBoxHtml = showRetryBtn
+        ? `<button type="button" id="inline-retry-btn" class="inline-retry-btn">OK</button>`
+        : `<span class="inline-answer-box${rawVal ? "" : " is-empty"}${wrongCls}">${val}</span>`;
+
+    if (settings.gameMode === "division") {
+        const { dividend, divisor } = getDivisionParts();
+        if (settings.divSign === "÷" || settings.divSign === "/") {
+            $("question-text").innerHTML = `<span>${dividend} ${settings.divSign} ${divisor} =</span>${answerBoxHtml}`;
+        } else {
+            $("question-text").innerHTML = `<span class="frac-stack"><span class="frac-num">${dividend}</span><span class="frac-bar"></span><span class="frac-den">${divisor}</span></span><span>=</span>${answerBoxHtml}`;
+        }
+    } else {
+        $("question-text").innerHTML = `<span>${state.num1} ${settings.multSign} ${state.num2} =</span>${answerBoxHtml}`;
+    }
+
+    const retryBtn = $("inline-retry-btn");
+    if (retryBtn) retryBtn.onclick = exitHelpAndRetry;
+    updateOkButtonState();
+}
+
+function renderHelp100Grid() {
+    const container = $("help-100-grid");
+    const focus = state.help100Focus;
+    renderMatrix11(container, settings.multSign, (div, r, c) => {
+        div.textContent = r * c;
+        if (focus && (focus.r === r || focus.c === c)) {
+            div.classList.add("h100-guide");
+        }
+        if (focus && focus.r === r && focus.c === c) {
+            div.classList.add("h100-picked");
+        }
+        if (state.isTooHardRevealed && ((r === state.num1 && c === state.num2) || (r === state.num2 && c === state.num1))) {
+            div.classList.add("h100-answer");
+        }
+        div.onclick = () => {
+            if (focus && focus.r === r && focus.c === c) {
+                state.help100Focus = null;
+            } else {
+                state.help100Focus = { r, c };
+            }
+            renderHelp100Grid();
+        };
+    });
+    container.querySelectorAll(".m-axis").forEach(ax => {
+        const n = parseInt(ax.textContent, 10);
+        if (n >= 1 && n <= 10) {
+            const idx = Array.prototype.indexOf.call(container.children, ax);
+            const isTopAxis = idx >= 1 && idx <= 10;
+            const isLeftAxis = idx >= 11 && idx % 11 === 0;
+            if ((isTopAxis && focus && focus.c === n) || (isLeftAxis && focus && focus.r === n)) {
+                ax.classList.add("h100-guide-axis");
+            }
+            ax.onclick = () => {
+                if (isTopAxis) {
+                    state.help100Focus = (focus && focus.c === n && !focus.r) ? null : { r: null, c: n };
+                } else if (isLeftAxis) {
+                    state.help100Focus = (focus && focus.r === n && !focus.c) ? null : { r: n, c: null };
+                }
+                renderHelp100Grid();
+            };
+        }
+    });
+}
+
+function renderVisualHelp() {
+    const is100 = state.helpViewMode === "grid100";
+    const switchBtn = $("toggle-help-mode-btn");
+    const boxLabel = $("help-box-label");
+    const currentIconObj = state.helpCurrentIcon || HELP_ICONS[0];
+
+    if (switchBtn) {
+        switchBtn.classList.toggle("active", is100);
+        switchBtn.textContent = is100 ? `${currentIconObj.emoji} Figurer` : "🔢 100-ruta";
+    }
+    if (boxLabel) {
+        boxLabel.textContent = is100
+            ? "100-ruta (tryck för rad/kolumn)"
+            : `Räkna ${currentIconObj.plural}`;
+    }
+
+    $("help-grid").classList.toggle("hidden", is100);
+    $("help-100-grid").classList.toggle("hidden", !is100);
+
+    if (is100) {
+        renderHelp100Grid();
+        return;
+    }
+
+    const icon = currentIconObj.emoji;
+
+    if (!state.isBonusMode && settings.gameMode === "division") {
+        const { divisor, quotient } = getDivisionParts();
+        const hideL = !state.isTooHardRevealed;
+        let rowsHtml = "";
+        for (let r = 0; r < quotient; r++) {
+            rowsHtml += `<div class="help-row">${`<span class="help-fig">${icon}</span>`.repeat(divisor)}</div>`;
+        }
+        $("help-grid").innerHTML = `
+            <div class="help-axis-layout" style="--help-rows:${quotient}; --help-cols:${divisor};">
+                <div class="help-axis-corner">${settings.divSign === "frac" ? "÷" : settings.divSign}</div>
+                <div class="help-axis-top">${divisor}</div>
+                <div class="help-axis-left ${hideL ? "help-axis-unknown" : ""}">${hideL ? "?" : quotient}</div>
+                <div class="help-rows-container">${rowsHtml}</div>
+            </div>`;
+        return;
+    }
+
+    const hideL = isFactorChallenge() && !state.isTooHardRevealed && state.missingFactorSide === "first";
+    const hideT = isFactorChallenge() && !state.isTooHardRevealed && state.missingFactorSide === "second";
+
+    let rowsHtml = "";
+    for (let r = 0; r < state.num1; r++) {
+        rowsHtml += `<div class="help-row">${`<span class="help-fig">${icon}</span>`.repeat(state.num2)}</div>`;
+    }
+    $("help-grid").innerHTML = `
+        <div class="help-axis-layout" style="--help-rows:${state.num1}; --help-cols:${state.num2};">
+            <div class="help-axis-corner">${settings.multSign}</div>
+            <div class="help-axis-top ${hideT ? "help-axis-unknown" : ""}">${hideT ? "?" : state.num2}</div>
+            <div class="help-axis-left ${hideL ? "help-axis-unknown" : ""}">${hideL ? "?" : state.num1}</div>
+            <div class="help-rows-container">${rowsHtml}</div>
+        </div>`;
+}
+
+function startBonusGame() {
+    Object.assign(state, { isBonusMode: true, bonusQuestion: 0, bonusAnswered: 0, bonusScore: 0, bonusCompleted: false });
+    $("input-wrapper").classList.add("hidden");
+    setScreen("quiz");
+    nextQuestion();
+}
+
+function nextQuestion() {
+    clearTimeout(nextTimer);
+    clearTimeout(wrongFlashTimer);
+    if (state.isBonusMode) {
+        if (state.bonusQuestion >= BONUS_COUNT) {
+            state.bonusCompleted = true;
+            renderFinalSummary();
+            return;
+        }
+        state.isWaiting = state.isWrongFlash = state.isTooHardRevealed = state.helpUsedOnCurrent = state.usedOneMoreChance = false;
+        state.lastWrongAnswer = null;
+        state.tooHardSnapshot = null;
+        state.help100Focus = null;
+        state.currentAttempts = 0;
+        setTooHardButtonMode(false);
+        toggleHelp(false);
+        const prev = state.bonusQuestion > 0 ? pairKey(state.num1, state.num2) : null;
+        state.bonusQuestion++;
+        updateHeader();
+
+        const pool = [];
+        const active = getActiveLevels();
+        for (const l of active) if (l <= state.maxLevelReached) pool.push(...questionPools[l]);
+        settings.focusPairs.map(parseKey).filter(Boolean).forEach(([a, b]) => pool.push([a, b], [b, a]));
+        if (!pool.length) pool.push(...questionPools[active[0] || 1]);
+        [state.num1, state.num2] = pickRandom(pool, prev);
+        state.missingFactorSide = Math.random() < 0.5 ? "first" : "second";
+        $("answer-input").value = "";
+        renderBonusEquation();
+        setFeedback("");
+        return;
+    }
+
+    if (state.totalAnswered >= state.roundQuestionTarget) {
+        const total = Math.max(1, state.totalAnswered);
+        if ((settings.gameMode === "multiply" || settings.gameMode === "division") && state.score === total && !state.anyHelpUsedInGame && !state.bonusOffered) {
+            state.isExtraRound = false;
+            state.bonusOffered = true;
+            $("celeb-subtitle").textContent = `${state.score} av ${total} rätt – helt utan hjälp!`;
+            $("celeb-desc").innerHTML = `Du har låst upp en hemlig utmaning:<br><strong>Hitta faktorn (${BONUS_COUNT} frågor)</strong>.<br>Vill du testa?`;
+            setScreen("celebration");
+            triggerGoldCelebrationFireworks();
+            return;
+        }
+        renderFinalSummary();
+        return;
+    }
+
+    state.isWaiting = state.isWrongFlash = state.isTooHardRevealed = state.helpUsedOnCurrent = state.usedOneMoreChance = false;
+    state.lastWrongAnswer = null;
+    state.tooHardSnapshot = null;
+    state.help100Focus = null;
+    state.currentAttempts = 0;
+    setTooHardButtonMode(false);
+    toggleHelp(false);
+    const prev = state.totalAnswered > 0 ? pairKey(state.num1, state.num2) : null;
+    state.totalAnswered++;
+    if (state.customPracticeQueue.length > 0) {
+        [state.num1, state.num2] = state.customPracticeQueue.shift();
+    } else {
+        [state.num1, state.num2] = pickNextPair(prev);
+    }
+    state.missingFactorSide = Math.random() < 0.5 ? "first" : "second";
+    state.divisionDivisorSide = chooseDivisionDivisorSide(state.num1, state.num2);
+    state.currentQuestionLevel = cellLevel(state.num1, state.num2);
+    state.isCurrentQuestionFocus = settings.focusPairs.includes(pairKey(state.num1, state.num2));
+    updateHeader();
+    $("answer-input").value = "";
+    renderCurrentQuestion();
+    setFeedback("");
+}
+
+let celebrationTimers = [];
+
+function clearCelebrationFireworks() {
+    celebrationTimers.forEach(id => clearTimeout(id));
+    celebrationTimers = [];
+    const layer = $("mini-fireworks-layer");
+    if (layer) layer.innerHTML = "";
+}
+
+function scheduleCelebrationBurst(delayMs, fn) {
+    const id = setTimeout(fn, delayMs);
+    celebrationTimers.push(id);
+}
+
+function spawnFireworkBurst(cx, cy, palette, count = 16, maxRadius = 46, opts = {}) {
+    const layer = $("mini-fireworks-layer");
+    if (!layer) return;
+
+    const {
+        isGrand = false,
+        durMin = 520,
+        durSpread = 140,
+        sizeScale = 1,
+        gravity = 12,
+        starModulo = 3
+    } = opts;
+
+    const ring = document.createElement("span");
+    ring.className = `fw-ring${isGrand ? " is-grand" : ""}`;
+    ring.style.left = `${cx}px`;
+    ring.style.top = `${cy}px`;
+    ring.style.setProperty("--ring-color", palette[0]);
+    const ringDur = isGrand ? 760 : 460;
+    ring.style.setProperty("--ring-dur", `${ringDur}ms`);
+    layer.appendChild(ring);
+    setTimeout(() => ring.remove(), ringDur + 60);
+
+    if (isGrand && palette[1]) {
+        const innerRing = document.createElement("span");
+        innerRing.className = "fw-ring";
+        innerRing.style.left = `${cx}px`;
+        innerRing.style.top = `${cy}px`;
+        innerRing.style.setProperty("--ring-color", palette[1]);
+        innerRing.style.setProperty("--ring-dur", "560ms");
+        layer.appendChild(innerRing);
+        setTimeout(() => innerRing.remove(), 620);
+    }
+
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement("span");
+        const isStar = i % starModulo === 0;
+        spark.className = `fw-spark${isStar ? " is-star" : ""}`;
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+        const dist = maxRadius * (0.48 + Math.random() * 0.56);
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+        const baseSize = isStar ? (7 + Math.random() * 3) : (4.5 + Math.random() * 2.5);
+        const size = baseSize * sizeScale;
+        const color = palette[i % palette.length];
+        const dur = durMin + Math.round(Math.random() * durSpread);
+
+        spark.style.left = `${cx}px`;
+        spark.style.top = `${cy}px`;
+        spark.style.width = `${size.toFixed(1)}px`;
+        spark.style.height = `${size.toFixed(1)}px`;
+        spark.style.background = color;
+        spark.style.boxShadow = isGrand ? `0 0 10px ${color}, 0 0 18px ${color}` : `0 0 6px ${color}`;
+        spark.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+        spark.style.setProperty("--dy", `${dy.toFixed(1)}px`);
+        spark.style.setProperty("--dur", `${dur}ms`);
+        spark.style.setProperty("--grav", `${gravity}px`);
+        layer.appendChild(spark);
+        setTimeout(() => spark.remove(), dur + 70);
+    }
+}
+
+function triggerGoldCelebrationFireworks() {
+    if (!settings.fireworksEnabled) return;
+    const container = document.querySelector(".app-container");
+    if (!container) return;
+
+    const w = container.clientWidth || 360;
+    const h = container.clientHeight || 580;
+
+    const goldPalettes = [
+        ["#fbbf24", "#fde047", "#f59e0b", "#fef9c3", "#ffffff"],
+        ["#f59e0b", "#fbbf24", "#eab308", "#fef08a", "#fffbeb"],
+        ["#fde047", "#fbbf24", "#d97706", "#ffffff", "#fef08a"]
+    ];
+
+    const bursts = [
+        { delay: 40,   x: 0.50, y: 0.28, count: 32, radius: 118, pal: 0 },
+        { delay: 240,  x: 0.25, y: 0.36, count: 26, radius: 96,  pal: 1 },
+        { delay: 420,  x: 0.76, y: 0.34, count: 26, radius: 96,  pal: 2 },
+        { delay: 680,  x: 0.36, y: 0.22, count: 28, radius: 105, pal: 0 },
+        { delay: 920,  x: 0.66, y: 0.44, count: 28, radius: 105, pal: 1 },
+        { delay: 1180, x: 0.50, y: 0.30, count: 38, radius: 132, pal: 2 }
+    ];
+
+    bursts.forEach(b => {
+        scheduleCelebrationBurst(b.delay, () => {
+            spawnFireworkBurst(w * b.x, h * b.y, goldPalettes[b.pal], b.count, b.radius, {
+                isGrand: true,
+                durMin: 880,
+                durSpread: 260,
+                sizeScale: 1.25,
+                gravity: 22,
+                starModulo: 2
+            });
+        });
+    });
+}
+
+function triggerFullMatrixGrandFinale() {
+    if (!settings.fireworksEnabled) return;
+    const container = document.querySelector(".app-container");
+    if (!container) return;
+
+    const w = container.clientWidth || 360;
+    const h = container.clientHeight || 580;
+
+    const palettes = [
+        ["#fbbf24", "#fde047", "#10b981", "#34d399", "#ffffff"],
+        ["#f43f5e", "#fb7185", "#fbbf24", "#a855f7", "#38bdf8"],
+        ["#10b981", "#22c55e", "#fde047", "#06b6d4", "#ffffff"],
+        ["#a855f7", "#ec4899", "#fbbf24", "#6366f1", "#fef08a"],
+        ["#3b82f6", "#06b6d4", "#10b981", "#fbbf24", "#f43f5e"]
+    ];
+
+    const sequence = [
+        { delay: 60,   x: 0.50, y: 0.24, count: 34, radius: 120, pal: 0, scale: 1.25 },
+        { delay: 280,  x: 0.22, y: 0.32, count: 28, radius: 102, pal: 1, scale: 1.15 },
+        { delay: 460,  x: 0.78, y: 0.30, count: 28, radius: 102, pal: 2, scale: 1.15 },
+        { delay: 720,  x: 0.35, y: 0.52, count: 30, radius: 110, pal: 3, scale: 1.20 },
+        { delay: 960,  x: 0.68, y: 0.50, count: 30, radius: 110, pal: 4, scale: 1.20 },
+        { delay: 1250, x: 0.50, y: 0.38, count: 38, radius: 134, pal: 0, scale: 1.30 },
+        { delay: 1580, x: 0.20, y: 0.22, count: 28, radius: 105, pal: 2, scale: 1.15 },
+        { delay: 1820, x: 0.80, y: 0.22, count: 28, radius: 105, pal: 1, scale: 1.15 },
+        { delay: 2100, x: 0.30, y: 0.62, count: 30, radius: 112, pal: 4, scale: 1.20 },
+        { delay: 2360, x: 0.72, y: 0.60, count: 30, radius: 112, pal: 3, scale: 1.20 },
+        { delay: 2680, x: 0.50, y: 0.26, count: 36, radius: 128, pal: 0, scale: 1.25 },
+        { delay: 3020, x: 0.24, y: 0.42, count: 32, radius: 116, pal: 1, scale: 1.20 },
+        { delay: 3260, x: 0.76, y: 0.42, count: 32, radius: 116, pal: 2, scale: 1.20 },
+        { delay: 3560, x: 0.50, y: 0.34, count: 44, radius: 148, pal: 0, scale: 1.38 },
+        { delay: 3740, x: 0.32, y: 0.24, count: 34, radius: 124, pal: 3, scale: 1.25 },
+        { delay: 3900, x: 0.68, y: 0.24, count: 34, radius: 124, pal: 4, scale: 1.25 }
+    ];
+
+    sequence.forEach(b => {
+        scheduleCelebrationBurst(b.delay, () => {
+            spawnFireworkBurst(w * b.x, h * b.y, palettes[b.pal], b.count, b.radius, {
+                isGrand: true,
+                durMin: 1050,
+                durSpread: 340,
+                sizeScale: b.scale,
+                gravity: 26,
+                starModulo: 2
+            });
+        });
+    });
+}
+
+function getCorrectAnswerDelayMs() {
+    const sec = Number(settings.correctDelaySec);
+    const clamped = Number.isFinite(sec) ? Math.min(5, Math.max(0.1, sec)) : 0.7;
+    return Math.round(clamped * 1000);
+}
+
+function triggerMiniFireworks(isBigMoment = false) {
+    const container = document.querySelector(".app-container");
+    const answerBox = document.querySelector("#question-text .inline-answer-box, #question-text .inline-blank");
+    const feedbackEl = $("feedback-text");
+    const target = (feedbackEl && feedbackEl.textContent) ? feedbackEl : (answerBox || $("question-text"));
+    if (!container || !target) return;
+
+    if (answerBox) {
+        answerBox.classList.remove("celebrate-pop");
+        void answerBox.offsetWidth;
+        answerBox.classList.add("celebrate-pop");
+    }
+
+    if (!settings.fireworksEnabled) return;
+
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    const cx = (tRect.left - cRect.left) + tRect.width / 2;
+    const cy = (tRect.top - cRect.top) + tRect.height / 2;
+
+    const palettes = [
+        ["#fbbf24", "#10b981", "#3b82f6", "#f43f5e", "#a855f7"],
+        ["#06b6d4", "#fbbf24", "#ec4899", "#22c55e", "#6366f1"]
+    ];
+
+    spawnFireworkBurst(cx, cy, palettes[0], isBigMoment ? 18 : 15, isBigMoment ? 52 : 44);
+    if (isBigMoment) {
+        setTimeout(() => {
+            spawnFireworkBurst(cx + 28, cy - 10, palettes[1], 14, 42);
+        }, 140);
+    }
+}
+
+function triggerWrongAnswerTransition(wrongVal) {
+    clearTimeout(wrongFlashTimer);
+    state.isWrongFlash = true;
+    state.lastWrongAnswer = wrongVal;
+    renderCurrentQuestion();
+    setFeedback("Inte riktigt – vi kikar på hjälpen...", "text-wrong");
+
+    wrongFlashTimer = setTimeout(() => {
+        state.isWrongFlash = false;
+        $("answer-input").value = "";
+        state.help100Focus = null;
+        state.helpCurrentIcon = HELP_ICONS[Math.floor(Math.random() * HELP_ICONS.length)];
+        renderVisualHelp();
+        toggleHelp(true);
+        showWrongAttemptFeedback();
+    }, WRONG_FLASH_MS);
+}
+
+function submitAnswer() {
+    if (state.isWaiting || state.isWrongFlash) return;
+    if (state.isTooHardRevealed) return nextQuestion();
+    if (state.isHelpVisible) {
+        exitHelpAndRetry();
+        return;
+    }
+    const raw = $("answer-input").value;
+    if (!raw) {
+        openHelpManually();
+        return;
+    }
+    const ans = parseInt(raw, 10);
+    state.currentAttempts++;
+
+    if (state.isBonusMode) {
+        const expected = state.missingFactorSide === "first" ? state.num1 : state.num2;
+        if (ans === expected) {
+            state.isWaiting = true;
+            state.lastWrongAnswer = null;
+            state.bonusAnswered++;
+            state.bonusScore++;
+            setFeedback(state.helpUsedOnCurrent ? "Rätt! 👍" : "Rätt! 🌟", "text-correct");
+            triggerMiniFireworks(!state.helpUsedOnCurrent);
+            nextTimer = setTimeout(nextQuestion, getCorrectAnswerDelayMs());
+        } else {
+            triggerWrongAnswerTransition(ans);
+        }
+        return;
+    }
+
+    const expected = settings.gameMode === "factor"
+        ? (state.missingFactorSide === "first" ? state.num1 : state.num2)
+        : (settings.gameMode === "division"
+            ? getDivisionParts().quotient
+            : (state.num1 * state.num2));
+
+    if (ans === expected) {
+        state.isWaiting = true;
+        state.lastWrongAnswer = null;
+        if (!state.helpUsedOnCurrent) state.score++;
+
+        const outcome = evaluateTaskOutcome({ wasTooHard: false });
+        updateHeader();
+
+        const msgMap = {
+            calibrated_up: "Snyggt! Vi höjer din nivå 🚀",
+            level_up: "Rätt! Din nivå höjs! ⭐",
+            polished: "Polerad till grönt! ✨",
+            level_down: "Rätt! Vi tar ett steg ner för bra flyt 👍",
+            keep: state.helpUsedOnCurrent ? "Rätt (med hjälp)! 👍" : "Rätt! 🎉"
+        };
+        setFeedback(msgMap[outcome] || "Rätt! 🎉", "text-correct");
+        triggerMiniFireworks(outcome === "level_up" || outcome === "calibrated_up");
+        nextTimer = setTimeout(nextQuestion, getCorrectAnswerDelayMs());
+    } else {
+        triggerWrongAnswerTransition(ans);
+    }
+}
+
+function giveOneMoreChance() {
+    if (!state.isTooHardRevealed) return;
+    const key = pairKey(state.num1, state.num2);
+    const snap = state.tooHardSnapshot;
+    if (snap) {
+        if (snap.hadHistory) {
+            state.pairHistory[key] = { ...snap.history };
+        } else {
+            delete state.pairHistory[key];
+        }
+        if (snap.hadCooldown) {
+            state.cooldownPairs[key] = snap.cooldown;
+        } else {
+            delete state.cooldownPairs[key];
+        }
+        state.isCalibrating = snap.isCalibrating;
+        state.calibrationProgress = snap.calibrationProgress || 0;
+        state.momentum = snap.momentum;
+        state.currentLevel = snap.currentLevel;
+        state.justLeveledDown = snap.justLeveledDown;
+        state.bonusAnswered = snap.bonusAnswered;
+    }
+    state.tooHardSnapshot = null;
+    state.isTooHardRevealed = false;
+    state.lastWrongAnswer = null;
+    state.usedOneMoreChance = true;
+    setTooHardButtonMode(false);
+    toggleHelp(false);
+    $("answer-input").value = "";
+    renderCurrentQuestion();
+    updateHeader();
+    setFeedback("En chans till! Försök igen 💪", "text-warn");
+}
+
+function handleTooHard() {
+    if (state.isWaiting || state.isWrongFlash) return;
+    if (state.isTooHardRevealed) {
+        giveOneMoreChance();
+        return;
+    }
+
+    const key = pairKey(state.num1, state.num2);
+    const existingHist = state.pairHistory[key];
+    const hasCooldown = Object.prototype.hasOwnProperty.call(state.cooldownPairs, key);
+    state.tooHardSnapshot = {
+        hadHistory: !!existingHist,
+        history: existingHist ? { ...existingHist } : null,
+        hadCooldown: hasCooldown,
+        cooldown: hasCooldown ? state.cooldownPairs[key] : undefined,
+        isCalibrating: state.isCalibrating,
+        calibrationProgress: state.calibrationProgress,
+        momentum: state.momentum,
+        currentLevel: state.currentLevel,
+        justLeveledDown: state.justLeveledDown,
+        bonusAnswered: state.bonusAnswered
+    };
+
+    state.isTooHardRevealed = true;
+    setTooHardButtonMode(true);
+
+    if (state.isBonusMode) {
+        state.bonusAnswered++;
+        const expected = state.missingFactorSide === "first" ? state.num1 : state.num2;
+        $("answer-input").value = expected;
+        renderBonusEquation();
+        renderVisualHelp();
+        setFeedback(`Rätt faktor är ${expected} – tryck OK`, "text-warn");
+        return;
+    }
+
+    const outcome = evaluateTaskOutcome({ wasTooHard: true });
+    updateHeader();
+    const levelNote = outcome === "level_down" ? " • Vi sänker nivån ett steg" : "";
+
+    if (settings.gameMode === "factor") {
+        const expected = state.missingFactorSide === "first" ? state.num1 : state.num2;
+        $("answer-input").value = expected;
+        renderBonusEquation();
+        renderVisualHelp();
+        setFeedback(`Rätt faktor: ${expected}${levelNote} (OK)`, "text-warn");
+    } else if (settings.gameMode === "division") {
+        const { quotient } = getDivisionParts();
+        $("answer-input").value = quotient;
+        renderCurrentQuestion();
+        renderVisualHelp();
+        setFeedback(`Rätt svar: ${quotient}${levelNote} (OK)`, "text-warn");
+    } else {
+        const correct = state.num1 * state.num2;
+        $("answer-input").value = correct;
+        renderCurrentQuestion();
+        if (state.isHelpVisible) renderVisualHelp();
+        setFeedback(`Rätt svar: ${correct}${levelNote} (OK)`, "text-warn");
+    }
+}
+
+// ==========================================
+// RESULTAT & DELNING
+// ==========================================
+function countMastered() {
+    let n = 0;
+    for (let r = 1; r <= 10; r++) for (let c = r; c <= 10; c++) if (cellStatus(r, c) === "correct") n++;
+    return n;
+}
+
+const LEVEL_LEGEND_BASE = [
+    ["cell-lvl-1", "1", "Nivå 1"], ["cell-lvl-2", "2", "Nivå 2"], ["cell-lvl-3", "3", "Nivå 3"],
+    ["cell-lvl-4", "4", "Nivå 4"], ["cell-lvl-5", "5", "Nivå 5"], ["cell-lvl-6", "6", "Nivå 6"]
+];
+
+function renderLegend(container, items) {
+    container.innerHTML = items.map(([cls, dot, lbl]) =>
+        `<span class="legend-item"><span class="legend-dot ${cls}">${dot}</span> ${lbl}</span>`
+    ).join("");
+}
+
+function getPairsByStatuses(statuses) {
+    const out = [];
+    for (let r = 1; r <= 10; r++) {
+        for (let c = r; c <= 10; c++) {
+            if (statuses.includes(cellStatus(r, c))) out.push(pairKey(r, c));
+        }
+    }
+    return out;
+}
+
+function togglePairGroupSelection(keys) {
+    if (!settings.allowExtraPractice || !keys.length) return;
+    const allSelected = keys.every(k => state.summarySelectedPairs.has(k));
+    keys.forEach(k => allSelected ? state.summarySelectedPairs.delete(k) : state.summarySelectedPairs.add(k));
+    renderResultMatrix();
+}
+
+function clearSummarySelection() {
+    state.summarySelectedPairs.clear();
+    state.summaryZoomCenter = null;
+    state.summaryLastTapped = null;
+    renderResultMatrix();
+}
+
+function toggleSummaryPair(r, c) {
+    if (!settings.allowExtraPractice) return;
+    const k = pairKey(r, c);
+    if (state.summarySelectedPairs.has(k)) state.summarySelectedPairs.delete(k);
+    else state.summarySelectedPairs.add(k);
+}
+
+function updateSummaryExtraActions() {
+    const allowed = !!settings.allowExtraPractice;
+    $("extra-practice-row").classList.toggle("hidden", !allowed);
+    $("matrix-select-hint").classList.toggle("hidden", !allowed);
+    if (!allowed) return;
+
+    const yellowKeys = getPairsByStatuses(["both"]);
+    const redKeys = getPairsByStatuses(["wrong"]);
+    const greyKeys = getPairsByStatuses(["none"]);
+    const selCount = state.summarySelectedPairs.size;
+
+    const yellowBtn = $("select-yellow-btn");
+    const redBtn = $("select-red-btn");
+    const greyBtn = $("select-grey-btn");
+    const clrTopBtn = $("clear-matrix-sel-btn");
+
+    greyBtn.classList.toggle("hidden", greyKeys.length === 0);
+    if (greyKeys.length > 0) {
+        const allGrey = greyKeys.every(k => state.summarySelectedPairs.has(k));
+        greyBtn.classList.toggle("active", allGrey);
+        greyBtn.textContent = `⬜ Välj alla gråa (${greyKeys.length})`;
+    }
+
+    yellowBtn.classList.toggle("hidden", yellowKeys.length === 0);
+    if (yellowKeys.length > 0) {
+        const allYellow = yellowKeys.every(k => state.summarySelectedPairs.has(k));
+        yellowBtn.classList.toggle("active", allYellow);
+        yellowBtn.textContent = `🟡 Välj alla gula (${yellowKeys.length})`;
+    }
+
+    redBtn.classList.toggle("hidden", redKeys.length === 0);
+    if (redKeys.length > 0) {
+        const allRed = redKeys.every(k => state.summarySelectedPairs.has(k));
+        redBtn.classList.toggle("active", allRed);
+        redBtn.textContent = `🔴 Välj alla röda (${redKeys.length})`;
+    }
+
+    clrTopBtn.classList.toggle("hidden", selCount === 0);
+
+    const extraN = Math.min(100, Math.max(1, Number(settings.extraQuestionsCount) || 10));
+    $("more-questions-btn").textContent = `➕ ${extraN} frågor till`;
+
+    const selBtn = $("practice-selected-btn");
+    const clrBtn = $("clear-summary-selection-btn");
+    selBtn.classList.toggle("hidden", selCount === 0);
+    clrBtn.classList.toggle("hidden", selCount === 0);
+    if (selCount > 0) {
+        selBtn.textContent = `🎯 Öva valda (${selCount})`;
+    }
+}
+
+function renderResultMatrix() {
+    const isLvl = state.matrixViewMode === "level";
+    const allowed = !!settings.allowExtraPractice;
+    if (!allowed) {
+        state.summarySelectedPairs.clear();
+        state.summaryZoomCenter = null;
+        state.summaryLastTapped = null;
+    }
+
+    $("toggle-xray-btn").classList.toggle("active", isLvl);
+    $("toggle-xray-btn").textContent = isLvl ? "✓ Resultat" : "📊 Nivåer";
+    $("matrix-title-text").textContent = isLvl ? "Nivåindelning (1–6)" : "Resultatöversikt";
+
+    const zoom = (allowed && state.summaryZoomCenter) ? {
+        r0: Math.max(1, Math.min(8, state.summaryZoomCenter.r - 1)),
+        c0: Math.max(1, Math.min(8, state.summaryZoomCenter.c - 1))
+    } : null;
+
+    const statusCfg = { correct: ["cell-correct", "✓"], both: ["cell-both", "~"], wrong: ["cell-wrong", "×"], none: ["cell-none", ""] };
+    const lvlBorder = { correct: "cell-level-mastered", both: "cell-level-both", wrong: "cell-level-wrong", none: "" };
+
+    renderMatrix11($("matrix-grid"), settings.multSign, (div, r, c) => {
+        const st = cellStatus(r, c);
+        const k = pairKey(r, c);
+        if (isLvl) {
+            const l = cellLevel(r, c);
+            div.classList.add(`cell-lvl-${l}`);
+            if (lvlBorder[st]) div.classList.add(lvlBorder[st]);
+            div.textContent = l;
+        } else {
+            div.classList.add(statusCfg[st][0]);
+            div.textContent = statusCfg[st][1];
+        }
+        if (allowed) {
+            div.classList.add("summary-selectable");
+            if (state.summarySelectedPairs.has(k)) div.classList.add("summary-selected");
+            if (zoom && r >= zoom.r0 && r < zoom.r0 + 3 && c >= zoom.c0 && c < zoom.c0 + 3) {
+                div.classList.add("summary-zoom-frame");
+            }
+            div.onclick = () => {
+                toggleSummaryPair(r, c);
+                state.summaryZoomCenter = { r, c };
+                state.summaryLastTapped = { r, c };
+                renderResultMatrix();
+            };
+        }
+    });
+
+    const legendEl = $("legend-grid");
+    const zoomPanel = $("summary-zoom-panel");
+
+    if (!zoom) {
+        zoomPanel.classList.add("hidden");
+        legendEl.classList.remove("hidden");
+        renderLegend(legendEl, isLvl ? [
+            ...LEVEL_LEGEND_BASE,
+            ["cell-legend-status cell-level-mastered", "", "Klarad"],
+            ["cell-legend-status cell-level-both", "", "Rätt, med hjälp"],
+            ["cell-legend-status cell-level-wrong", "", "För svårt"]
+        ] : [
+            ["cell-correct", "", "Rätt"], ["cell-both", "", "Rätt, med hjälp"],
+            ["cell-wrong", "", "För svårt"], ["cell-none", "", "Ej testad"]
+        ]);
+    } else {
+        legendEl.classList.add("hidden");
+        zoomPanel.classList.remove("hidden");
+        const s = settings.multSign;
+        const zg = $("summary-zoom-grid");
+        zg.innerHTML = `<div class="summary-zoom-cell focus-zoom-axis">${s}</div>` +
+            [0, 1, 2].map(i => `<div class="summary-zoom-cell focus-zoom-axis">${zoom.c0 + i}</div>`).join("");
+
+        for (let r = zoom.r0; r < zoom.r0 + 3; r++) {
+            zg.insertAdjacentHTML("beforeend", `<div class="summary-zoom-cell focus-zoom-axis">${r}</div>`);
+            for (let c = zoom.c0; c < zoom.c0 + 3; c++) {
+                const st = cellStatus(r, c);
+                const k = pairKey(r, c);
+                const cell = document.createElement("div");
+                const isSel = state.summarySelectedPairs.has(k);
+                const isOrig = state.summaryLastTapped && state.summaryLastTapped.r === r && state.summaryLastTapped.c === c;
+                let cls = "summary-zoom-cell ";
+                if (isLvl) {
+                    const l = cellLevel(r, c);
+                    cls += `cell-lvl-${l} ${lvlBorder[st]}`;
+                } else {
+                    cls += statusCfg[st][0];
+                }
+                if (isSel) cls += " summary-selected";
+                if (isOrig) cls += " summary-zoom-cursor";
+                cell.className = cls.trim();
+
+                const badgeTxt = isLvl ? `N${cellLevel(r, c)}` : (statusCfg[st][1] || "·");
+                const divInline = settings.divSign === "÷" ? "÷" : "/";
+                const eqLabel = settings.gameMode === "division"
+                    ? `${r * c}${divInline}${c}`
+                    : `${r}${s}${c}`;
+                cell.innerHTML = `<span class="sz-eq">${eqLabel}</span><span class="sz-st">${badgeTxt}</span>`;
+                cell.onclick = () => {
+                    toggleSummaryPair(r, c);
+                    state.summaryLastTapped = { r, c };
+                    renderResultMatrix();
+                };
+                zg.appendChild(cell);
+            }
+        }
+    }
+
+    updateSummaryExtraActions();
+}
+
+function abortExtraRound() {
+    if (!state.isExtraRound) return;
+    clearTimeout(nextTimer);
+    clearTimeout(wrongFlashTimer);
+    if (!state.isWaiting && !state.isTooHardRevealed && state.totalAnswered > 0) {
+        state.totalAnswered--;
+    }
+    state.isExtraRound = false;
+    state.customPracticeQueue = [];
+    state.roundQuestionTarget = state.totalAnswered;
+    renderFinalSummary();
+}
+
+function startMoreQuestions() {
+    if (!settings.allowExtraPractice) return;
+    const extraN = Math.min(100, Math.max(1, Number(settings.extraQuestionsCount) || 10));
+    state.roundQuestionTarget = state.totalAnswered + extraN;
+    state.customPracticeQueue = [];
+    state.isExtraRound = true;
+    state.isBonusMode = false;
+    state.summaryZoomCenter = null;
+    state.summaryLastTapped = null;
+    setScreen("quiz");
+    nextQuestion();
+}
+
+function startSelectedPractice() {
+    if (!settings.allowExtraPractice || state.summarySelectedPairs.size === 0) return;
+    const pairs = Array.from(state.summarySelectedPairs)
+        .map(parseKey)
+        .filter(Boolean)
+        .map(([a, b]) => (Math.random() < 0.5 ? [a, b] : [b, a]));
+    for (let i = pairs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+    }
+    state.summarySelectedPairs.clear();
+    state.summaryZoomCenter = null;
+    state.summaryLastTapped = null;
+    state.customPracticeQueue = pairs;
+    state.roundQuestionTarget = state.totalAnswered + pairs.length;
+    state.isExtraRound = true;
+    state.isBonusMode = false;
+    setScreen("quiz");
+    nextQuestion();
+}
+
+function renderFinalSummary() {
+    clearTimeout(nextTimer);
+    clearTimeout(wrongFlashTimer);
+    state.isExtraRound = false;
+    if (state.isBonusMode) {
+        state.isBonusMode = false;
+        state.bonusCompleted = state.bonusAnswered > 0;
+        $("input-wrapper").classList.add("hidden");
+    }
+    saveEstimatedLevel(state.currentLevel);
+    setScreen("summary");
+
+    const total = Math.max(1, state.totalAnswered);
+    const pct = Math.round((state.score / total) * 100);
+    const masteredCount = countMastered();
+    const isFullMatrixGreen = masteredCount === 55;
+    $("final-score").textContent = `${state.score} av ${total} rätt`;
+    const lvlSummary = isFocusOnlyMode() ? "Endast fokustal" : `Din nivå: ${LEVELS[state.currentLevel].name}`;
+    $("max-level-text").textContent = `${lvlSummary} • ${masteredCount} / 55 helgröna`;
+    $("badge-icon").textContent = isFullMatrixGreen ? "👑🏆👑" : (pct === 100 ? "🌟🏆🌟" : pct >= 70 ? "🎉👏" : "💪😊");
+
+    if (state.bonusCompleted && state.bonusAnswered > 0) {
+        $("bonus-result-text").textContent = `Extraspel: ${state.bonusScore} av ${state.bonusAnswered} rätt`;
+        $("bonus-result-text").classList.remove("hidden");
+    } else {
+        $("bonus-result-text").classList.add("hidden");
+    }
+
+    renderResultMatrix();
+    if (isFullMatrixGreen) {
+        triggerFullMatrixGrandFinale();
+    }
+
+    const grid = $("share-buttons-grid");
+    grid.innerHTML = "";
+    const channels = [
+        [settings.emailEnabled, "✉️ Maila", "btn-mail", () => {
+            const { subject, fullText } = buildReport();
+            location.href = `mailto:${encodeURIComponent(settings.emailTo.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullText)}`;
+        }],
+        [settings.whatsappEnabled, "💬 WhatsApp", "btn-whatsapp", () => {
+            const { shortText } = buildReport();
+            let phone = settings.whatsappTo.replace(/\D/g, "");
+            if (phone.startsWith("0") && !phone.startsWith("00")) phone = "46" + phone.slice(1);
+            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(shortText)}`, "_blank", "noopener");
+        }],
+        [settings.shareDialogEnabled && navigator.share, "📤 Dela", "btn-native-share", () => {
+            const { subject, fullText } = buildReport();
+            navigator.share({ title: subject, text: fullText }).catch(() => {});
+        }]
+    ];
+    channels.forEach(([enabled, label, cls, fn]) => {
+        if (!enabled) return;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `touch-btn btn-share-action ${cls}`;
+        b.textContent = label;
+        b.onclick = fn;
+        grid.appendChild(b);
+    });
+}
+
+function buildReport() {
+    const total = Math.max(1, state.totalAnswered);
+    const axes = ["✖️","1️⃣","2️⃣","3️⃣","4️⃣","5️⃣","6️⃣","7️⃣","8️⃣","9️⃣","🔟"];
+    const icons = { correct: "🟩", both: "🟨", wrong: "🟥", none: "⬜" };
+    let map = "Värmekarta:\n" + axes.join("") + "\n";
+    for (let r = 1; r <= 10; r++) {
+        map += axes[r] + Array.from({ length: 10 }, (_, i) => icons[cellStatus(r, i + 1)]).join("") + "\n";
+    }
+    const levelReportLine = isFocusOnlyMode()
+        ? `Träningsläge: Endast fokustal (${getValidFocusPairs().length} valda)`
+        : `Slutnivå: ${LEVELS[state.currentLevel].name} (Högsta: ${LEVELS[state.maxLevelReached].name})`;
+    const modeLabel = settings.gameMode === "division"
+        ? "Division"
+        : (settings.gameMode === "factor" ? "Hitta faktorn" : null);
+    const lines = [
+        ...(modeLabel ? [`Spelläge: ${modeLabel}`] : []),
+        `Resultat: ${state.score} av ${total} rätt (${Math.round((state.score / total) * 100)}%)`,
+        levelReportLine,
+        `Helgröna talpar: ${countMastered()} av 55`,
+        ...(state.bonusCompleted && state.bonusAnswered ? [`Extraspel: ${state.bonusScore} av ${state.bonusAnswered} rätt`] : [])
+    ];
+    const shortText = lines.join("\n");
+    const appTitle = settings.gameMode === "division" ? "Divisionstränaren" : "Multiplikationstränaren";
+    return { subject: `${appTitle} - ${state.score}/${total} rätt`, shortText, fullText: `${shortText}\n\n${map.trim()}` };
+}
+
+// ==========================================
+// INSTÄLLNINGAR, FOKUSTAL (10x10 + 3x3) & NIVÅÖVERSIKT
+// ==========================================
+function hasShareUrlParams() {
+    return Array.from(new URLSearchParams(location.search).keys()).length > 0;
+}
+
+function applyUrlSettings(target) {
+    const p = new URLSearchParams(location.search);
+    if (p.has("focus")) {
+        const rawFocus = p.get("focus").trim();
+        target.focusPairs = (rawFocus === "" || rawFocus === "none")
+            ? []
+            : rawFocus.split(",").map(s => pairKey(...s.split(/[x·-]/).map(Number))).filter(parseKey);
+    }
+    if (p.has("fw")) target.focusWeight = normalizeFocusMultiplier(+p.get("fw"));
+    if (p.has("mode")) {
+        const m = p.get("mode");
+        target.gameMode = (m === "factor" || m === "division") ? m : "multiply";
+    }
+    if (p.has("qcfg")) target.showSettingsInQuiz = p.get("qcfg") === "1";
+    if (p.has("fwfx")) target.fireworksEnabled = p.get("fwfx") === "1";
+    if (p.has("delay")) {
+        const d = parseFloat(p.get("delay"));
+        if (Number.isFinite(d)) target.correctDelaySec = Math.round(Math.min(5, Math.max(0.1, d)) * 10) / 10;
+    }
+    if (p.has("extra")) target.allowExtraPractice = p.get("extra") === "1";
+    if (p.has("xq")) target.extraQuestionsCount = Math.min(100, Math.max(1, +p.get("xq") || 10));
+    if (p.has("q")) target.totalQuestions = Math.min(100, Math.max(1, +p.get("q") || 12));
+    if (p.has("sl")) target.startLevel = Math.min(6, Math.max(1, +p.get("sl") || 2));
+    if (p.has("cs")) target.calibrationStreak = Math.min(10, Math.max(1, +p.get("cs") || 1));
+    if (p.has("cstep")) target.calibrationStep = Math.min(5, Math.max(1, +p.get("cstep") || 2));
+    if (p.has("up")) target.levelUpStreak = Math.min(10, Math.max(1, +p.get("up") || 3));
+    if (p.has("down")) target.levelDownThreshold = Math.min(10, Math.max(1, +p.get("down") || 2));
+    if (p.has("mem")) target.rememberLevel = p.get("mem") === "1";
+    if (p.has("levels")) {
+        const rawLvls = p.get("levels").trim();
+        if (rawLvls === "none" || rawLvls === "") {
+            target.enabledLevels = [];
+        } else {
+            const lvls = rawLvls.split(",").map(Number).filter(l => l >= 1 && l <= 6);
+            if (lvls.length) target.enabledLevels = Array.from(new Set(lvls)).sort((a, b) => a - b);
+        }
+    }
+    const validFocusCount = (target.focusPairs || []).map(parseKey).filter(Boolean).length;
+    if (Array.isArray(target.enabledLevels) && target.enabledLevels.length === 0 && validFocusCount < 2) {
+        target.enabledLevels = [1, 2, 3, 4, 5, 6];
+    }
+    if (p.has("sign")) target.multSign = p.get("sign") === "x" ? "×" : "·";
+    if (!["frac", "÷", "/"].includes(target.divSign)) target.divSign = "frac";
+    if (p.has("dsign")) {
+        const ds = p.get("dsign");
+        target.divSign = ds === "slash" ? "/" : (ds === "obelus" ? "÷" : "frac");
+    }
+    if (p.has("lock")) target.adultLockEnabled = p.get("lock") === "1";
+    if (p.has("mail")) target.emailEnabled = p.get("mail") === "1";
+    if (p.has("mailto")) { target.emailTo = p.get("mailto"); if (!p.has("mail")) target.emailEnabled = !!target.emailTo; }
+    if (p.has("whatsapp")) target.whatsappEnabled = p.get("whatsapp") === "1";
+    if (p.has("wato")) { target.whatsappTo = p.get("wato"); if (!p.has("whatsapp")) target.whatsappEnabled = !!target.whatsappTo; }
+    if (p.has("share")) target.shareDialogEnabled = p.get("share") === "1";
+}
+
+function loadSettings() {
+    settings = { ...DEFAULT_SETTINGS, enabledLevels: [...DEFAULT_SETTINGS.enabledLevels], focusPairs: [] };
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved) Object.assign(settings, saved);
+    } catch (_) {}
+    applyUrlSettings(settings);
+    settings.focusWeight = normalizeFocusMultiplier(settings.focusWeight);
+}
+
+function clearLocalCacheAndReset(useShareSettings) {
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(ESTIMATED_LVL_KEY);
+        if (!useShareSettings) localStorage.removeItem(HELP_MODE_KEY);
+    } catch (_) {}
+    if (!useShareSettings) state.helpViewMode = "figures";
+
+    settings = { ...DEFAULT_SETTINGS, enabledLevels: [...DEFAULT_SETTINGS.enabledLevels], focusPairs: [] };
+    if (useShareSettings) {
+        applyUrlSettings(settings);
+    }
+
+    $("settings-modal").classList.add("hidden");
+    focusZoomCenter = null;
+    focusLastTapped = null;
+    resetQuiz();
+    showToast(useShareSettings
+        ? "Återställde till delningsinställningar & rensade cache!"
+        : "Återställde till standardinställningar & rensade cache!");
+}
+
+function ensureLevelsIfFewFocus() {
+    if (formEnabledLevels.size === 0 && formFocusPairs.size < 2) {
+        formEnabledLevels = new Set([1, 2, 3, 4, 5, 6]);
+        $("enabled-levels-count").textContent = formEnabledLevels.size;
+        if (!$("settings-level-preview-box").classList.contains("hidden")) {
+            renderSettingsLevelPreview();
+        }
+        showToast("Svårighetsgrader (1–6) återaktiverades automatiskt.");
+    }
+}
+
+function removeFocusKeys(keysToRemove) {
+    keysToRemove.forEach(k => formFocusPairs.delete(k));
+    ensureLevelsIfFewFocus();
+}
+
+function toggleFocusPair(r, c) {
+    const k = pairKey(r, c);
+    if (formFocusPairs.has(k)) {
+        removeFocusKeys([k]);
+    } else {
+        formFocusPairs.add(k);
+    }
+    return true;
+}
+
+function toggleFocusTable(n) {
+    const keys = Array.from({ length: 10 }, (_, i) => pairKey(n, i + 1));
+    const allSelected = keys.every(k => formFocusPairs.has(k));
+    if (allSelected) {
+        removeFocusKeys(keys);
+    } else {
+        keys.forEach(k => formFocusPairs.add(k));
+    }
+    renderFocusPicker();
+}
+
+function clearAllFocusPairs() {
+    formFocusPairs.clear();
+    ensureLevelsIfFewFocus();
+    renderFocusPicker();
+}
+
+function updateFocusSummaryUI() {
+    const count = formFocusPairs.size;
+    $("focus-count").textContent = count;
+    $("clear-focus-btn").classList.toggle("hidden", count === 0);
+
+    const tags = $("focus-active-tags");
+    tags.classList.toggle("hidden", count === 0);
+    tags.innerHTML = "";
+
+    const fullTables = [];
+    const coveredByTable = new Set();
+    for (let n = 1; n <= 10; n++) {
+        const keys = Array.from({ length: 10 }, (_, i) => pairKey(n, i + 1));
+        if (keys.every(k => formFocusPairs.has(k))) {
+            fullTables.push(n);
+            keys.forEach(k => coveredByTable.add(k));
+        }
+    }
+
+    fullTables.forEach(n => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "touch-btn focus-tag-chip";
+        btn.textContent = `${n}:ans tabell ✕`;
+        btn.onclick = () => {
+            const keys = Array.from({ length: 10 }, (_, i) => pairKey(n, i + 1));
+            removeFocusKeys(keys);
+            renderFocusPicker();
+        };
+        tags.appendChild(btn);
+    });
+
+    formFocusPairs.forEach(k => {
+        if (coveredByTable.has(k)) return;
+        const [a, b] = parseKey(k);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "touch-btn focus-tag-chip";
+        btn.textContent = `${a} ${formSign} ${b} ✕`;
+        btn.onclick = () => {
+            removeFocusKeys([k]);
+            renderFocusPicker();
+        };
+        tags.appendChild(btn);
+    });
+}
+
+function renderFocusPicker() {
+    updateFocusSummaryUI();
+    if ($("settings-focus-preview-box").classList.contains("hidden")) return;
+
+    const tableBar = $("focus-table-btns");
+    tableBar.innerHTML = "";
+    for (let n = 1; n <= 10; n++) {
+        const keys = Array.from({ length: 10 }, (_, i) => pairKey(n, i + 1));
+        const selectedCount = keys.filter(k => formFocusPairs.has(k)).length;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `btn-table-quick${selectedCount === 10 ? " full" : selectedCount > 0 ? " partial" : ""}`;
+        b.textContent = n;
+        b.title = `Välj/rensa hela ${n}:ans tabell`;
+        b.onclick = () => toggleFocusTable(n);
+        tableBar.appendChild(b);
+    }
+
+    const zoom = focusZoomCenter ? {
+        r0: Math.max(1, Math.min(8, focusZoomCenter.r - 1)),
+        c0: Math.max(1, Math.min(8, focusZoomCenter.c - 1))
+    } : null;
+
+    const mainGrid = $("focus-main-grid");
+    renderMatrix11(mainGrid, formSign, (div, r, c) => {
+        const k = pairKey(r, c);
+        div.textContent = r * c;
+        div.classList.add("cell-none");
+        if (formFocusPairs.has(k)) div.classList.add("focus-active");
+        if (zoom && r >= zoom.r0 && r < zoom.r0 + 3 && c >= zoom.c0 && c < zoom.c0 + 3) div.classList.add("focus-in-zoom");
+        if (focusLastTapped && focusLastTapped.r === r && focusLastTapped.c === c) div.classList.add("focus-last-tapped");
+        div.onclick = () => {
+            if (!toggleFocusPair(r, c)) return;
+            focusZoomCenter = { r, c };
+            focusLastTapped = { r, c };
+            renderFocusPicker();
+        };
+    });
+    mainGrid.querySelectorAll(".m-axis").forEach(ax => {
+        const n = parseInt(ax.textContent, 10);
+        if (n >= 1 && n <= 10) {
+            ax.title = `Välj/rensa hela ${n}:ans tabell`;
+            ax.onclick = () => toggleFocusTable(n);
+        }
+    });
+
+    const zoomPanel = $("focus-zoom-panel");
+    if (!zoom) {
+        zoomPanel.classList.add("hidden");
+    } else {
+        zoomPanel.classList.remove("hidden");
+        const zg = $("focus-zoom-grid");
+        zg.innerHTML = `<div class="focus-zoom-cell focus-zoom-axis">${formSign}</div>` +
+            [0, 1, 2].map(i => `<div class="focus-zoom-cell focus-zoom-axis">${zoom.c0 + i}</div>`).join("");
+
+        for (let r = zoom.r0; r < zoom.r0 + 3; r++) {
+            zg.insertAdjacentHTML("beforeend", `<div class="focus-zoom-cell focus-zoom-axis">${r}</div>`);
+            for (let c = zoom.c0; c < zoom.c0 + 3; c++) {
+                const cell = document.createElement("div");
+                const isAct = formFocusPairs.has(pairKey(r, c));
+                const isOrig = focusLastTapped && focusLastTapped.r === r && focusLastTapped.c === c;
+                cell.className = `focus-zoom-cell${isAct ? " focus-active" : ""}${isOrig ? " focus-zoom-origin" : ""}`;
+                cell.innerHTML = `<span class="fz-eq">${r}${formSign}${c}</span><span class="fz-prod">${r * c}</span>`;
+                cell.onclick = () => { if (toggleFocusPair(r, c)) { focusLastTapped = { r, c }; renderFocusPicker(); } };
+                zg.appendChild(cell);
+            }
+        }
+    }
+}
+
+function renderSettingsLevelPreview() {
+    $("enabled-levels-count").textContent = formEnabledLevels.size;
+    const legendContainer = $("settings-level-legend");
+    legendContainer.innerHTML = "";
+    LEVEL_LEGEND_BASE.forEach(([cls, dot, lbl]) => {
+        const lvl = Number(dot);
+        const checked = formEnabledLevels.has(lvl);
+        const label = document.createElement("label");
+        label.className = `legend-item level-check-label${checked ? "" : " is-unchecked"}`;
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = checked;
+        cb.onchange = () => {
+            if (!cb.checked && formEnabledLevels.size <= 1 && formFocusPairs.size < 2) {
+                cb.checked = true;
+                showToast("Välj minst 2 fokustal om du vill klicka bort alla svårighetsgrader.");
+                return;
+            }
+            if (cb.checked) formEnabledLevels.add(lvl);
+            else formEnabledLevels.delete(lvl);
+            renderSettingsLevelPreview();
+        };
+
+        const badge = document.createElement("span");
+        badge.className = `legend-dot ${cls}`;
+        badge.textContent = dot;
+
+        const text = document.createElement("span");
+        text.textContent = lbl;
+
+        label.append(cb, badge, text);
+        legendContainer.appendChild(label);
+    });
+
+    renderMatrix11($("settings-level-grid"), formSign, (div, r, c) => {
+        const l = cellLevel(r, c);
+        div.classList.add(`cell-lvl-${l}`);
+        if (!formEnabledLevels.has(l)) div.classList.add("lvl-disabled");
+        div.textContent = l;
+    });
+}
+
+function updateShareActiveBadge() {
+    const activeCount = ["cfg-emailEnabled", "cfg-whatsappEnabled", "cfg-shareDialogEnabled"]
+        .filter(id => $(id)?.checked).length;
+    const badge = $("share-active-badge");
+    if (badge) badge.textContent = activeCount > 0 ? ` (${activeCount} aktiva)` : "";
+}
+
+function openSettings() {
+    if (settings.adultLockEnabled) {
+        const a = Math.floor(Math.random() * 7) + 13, b = Math.floor(Math.random() * 4) + 4;
+        const ans = window.prompt(`Vuxenkontroll: Vad är ${a} ${settings.multSign} ${b}?`);
+        if (parseInt(ans, 10) !== a * b) return showToast("Fel svar på vuxenkontrollen.");
+    }
+    formFocusPairs = new Set(settings.focusPairs);
+    formEnabledLevels = new Set(getActiveLevels());
+    const isFocusExpanded = !$("settings-focus-preview-box").classList.contains("hidden");
+    const lastParsed = (isFocusExpanded && formFocusPairs.size) ? parseKey(Array.from(formFocusPairs).pop()) : null;
+    focusZoomCenter = lastParsed ? { r: lastParsed[0], c: lastParsed[1] } : null;
+    focusLastTapped = lastParsed ? { r: lastParsed[0], c: lastParsed[1] } : null;
+
+    formSign = settings.multSign;
+    formDivSign = (settings.divSign === "÷" || settings.divSign === "/") ? settings.divSign : "frac";
+    formFocusWeight = normalizeFocusMultiplier(settings.focusWeight);
+    formGameMode = (settings.gameMode === "factor" || settings.gameMode === "division") ? settings.gameMode : "multiply";
+    ["startLevel", "calibrationStreak", "calibrationStep", "totalQuestions", "extraQuestionsCount", "levelUpStreak", "levelDownThreshold", "correctDelaySec", "emailTo", "whatsappTo"]
+        .forEach(k => $(`cfg-${k}`).value = settings[k]);
+    ["rememberLevel", "fireworksEnabled", "allowExtraPractice", "showSettingsInQuiz", "adultLockEnabled", "emailEnabled", "whatsappEnabled", "shareDialogEnabled"]
+        .forEach(k => $(`cfg-${k}`).checked = settings[k]);
+    $("cfg-extraQuestions-row").style.opacity = settings.allowExtraPractice ? "1" : "0.45";
+    $("cfg-sign-dot").classList.toggle("active", formSign === "·");
+    $("cfg-sign-cross").classList.toggle("active", formSign === "×");
+    $("cfg-divsign-frac").classList.toggle("active", formDivSign === "frac");
+    $("cfg-divsign-obelus").classList.toggle("active", formDivSign === "÷");
+    $("cfg-divsign-slash").classList.toggle("active", formDivSign === "/");
+    $("cfg-mode-multiply-btn").textContent = `a ${formSign} b = ?`;
+    document.querySelectorAll("#cfg-focusWeight-group .seg-btn").forEach(b =>
+        b.classList.toggle("active", Number(b.dataset.weight) === formFocusWeight));
+    document.querySelectorAll("#cfg-gameMode-group .seg-btn").forEach(b =>
+        b.classList.toggle("active", b.dataset.mode === formGameMode));
+    $("enabled-levels-count").textContent = formEnabledLevels.size;
+    $("reset-share-btn").classList.toggle("hidden", !hasShareUrlParams());
+    updateShareActiveBadge();
+    renderFocusPicker();
+    if (!$("settings-level-preview-box").classList.contains("hidden")) renderSettingsLevelPreview();
+    $("settings-modal").classList.remove("hidden");
+}
+
+function saveFormSettings() {
+    const prevQ = settings.totalQuestions;
+    const prevMode = settings.gameMode;
+    const prevLevelsKey = getActiveLevels().join(",");
+    let nextLevels = Array.from(formEnabledLevels).sort((a, b) => a - b);
+    if (nextLevels.length === 0 && formFocusPairs.size < 2) {
+        nextLevels = [1, 2, 3, 4, 5, 6];
+        showToast("Minst 2 fokustal krävs utan svårighetsgrader – nivåerna återställdes.");
+    }
+
+    settings = {
+        ...settings,
+        focusPairs: Array.from(formFocusPairs),
+        focusWeight: formFocusWeight,
+        gameMode: formGameMode,
+        enabledLevels: nextLevels,
+        multSign: formSign,
+        divSign: formDivSign,
+        startLevel: Math.min(6, Math.max(1, +$("cfg-startLevel").value || 2)),
+        calibrationStreak: Math.min(10, Math.max(1, +$("cfg-calibrationStreak").value || 1)),
+        calibrationStep: Math.min(5, Math.max(1, +$("cfg-calibrationStep").value || 2)),
+        totalQuestions: Math.min(100, Math.max(1, +$("cfg-totalQuestions").value || 12)),
+        extraQuestionsCount: Math.min(100, Math.max(1, +$("cfg-extraQuestionsCount").value || 10)),
+        levelUpStreak: Math.min(10, Math.max(1, +$("cfg-levelUpStreak").value || 3)),
+        levelDownThreshold: Math.min(10, Math.max(1, +$("cfg-levelDownThreshold").value || 2)),
+        correctDelaySec: Math.round(Math.min(5, Math.max(0.1, parseFloat($("cfg-correctDelaySec").value) || 0.7)) * 10) / 10,
+        rememberLevel: $("cfg-rememberLevel").checked,
+        fireworksEnabled: $("cfg-fireworksEnabled").checked,
+        allowExtraPractice: $("cfg-allowExtraPractice").checked,
+        showSettingsInQuiz: $("cfg-showSettingsInQuiz").checked,
+        adultLockEnabled: $("cfg-adultLockEnabled").checked,
+        emailEnabled: $("cfg-emailEnabled").checked,
+        emailTo: $("cfg-emailTo").value,
+        whatsappEnabled: $("cfg-whatsappEnabled").checked,
+        whatsappTo: $("cfg-whatsappTo").value,
+        shareDialogEnabled: $("cfg-shareDialogEnabled").checked
+    };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (_) {}
+    if (!settings.rememberLevel) {
+        try { localStorage.removeItem(ESTIMATED_LVL_KEY); } catch (_) {}
+    }
+    $("settings-modal").classList.add("hidden");
+    focusZoomCenter = null;
+    focusLastTapped = null;
+
+    const levelsChanged = getActiveLevels().join(",") !== prevLevelsKey;
+    if (settings.totalQuestions !== prevQ || settings.gameMode !== prevMode) resetQuiz();
+    else if (!$("summary-section").classList.contains("hidden")) renderFinalSummary();
+    else {
+        const active = getActiveLevels();
+        if (active.length > 0 && !active.includes(state.currentLevel)) {
+            state.currentLevel = getInitialStartLevel();
+            state.maxLevelReached = Math.max(state.maxLevelReached, state.currentLevel);
+            state.momentum = 0;
+        }
+        if (levelsChanged) {
+            const prev = pairKey(state.num1, state.num2);
+            [state.num1, state.num2] = pickNextPair(prev);
+        }
+        state.currentQuestionLevel = cellLevel(state.num1, state.num2);
+        state.isCurrentQuestionFocus = settings.focusPairs.includes(pairKey(state.num1, state.num2));
+        updateHeader();
+        renderCurrentQuestion();
+    }
+    showToast("Inställningar sparade!");
+}
+
+function copyShareUrl() {
+    let activeLvls = Array.from(formEnabledLevels).sort((a, b) => a - b);
+    if (activeLvls.length === 0 && formFocusPairs.size < 2) {
+        activeLvls = [1, 2, 3, 4, 5, 6];
+    }
+
+    const draft = {
+        focusPairs: Array.from(formFocusPairs),
+        focusWeight: formFocusWeight,
+        gameMode: formGameMode,
+        enabledLevels: activeLvls,
+        multSign: formSign,
+        divSign: formDivSign,
+        startLevel: Math.min(6, Math.max(1, +$("cfg-startLevel").value || 2)),
+        calibrationStreak: Math.min(10, Math.max(1, +$("cfg-calibrationStreak").value || 1)),
+        calibrationStep: Math.min(5, Math.max(1, +$("cfg-calibrationStep").value || 2)),
+        totalQuestions: Math.min(100, Math.max(1, +$("cfg-totalQuestions").value || 12)),
+        extraQuestionsCount: Math.min(100, Math.max(1, +$("cfg-extraQuestionsCount").value || 10)),
+        levelUpStreak: Math.min(10, Math.max(1, +$("cfg-levelUpStreak").value || 3)),
+        levelDownThreshold: Math.min(10, Math.max(1, +$("cfg-levelDownThreshold").value || 2)),
+        correctDelaySec: Math.round(Math.min(5, Math.max(0.1, parseFloat($("cfg-correctDelaySec").value) || 0.7)) * 10) / 10,
+        rememberLevel: $("cfg-rememberLevel").checked,
+        fireworksEnabled: $("cfg-fireworksEnabled").checked,
+        allowExtraPractice: $("cfg-allowExtraPractice").checked,
+        showSettingsInQuiz: $("cfg-showSettingsInQuiz").checked,
+        adultLockEnabled: $("cfg-adultLockEnabled").checked,
+        emailEnabled: $("cfg-emailEnabled").checked,
+        emailTo: $("cfg-emailTo").value,
+        whatsappEnabled: $("cfg-whatsappEnabled").checked,
+        whatsappTo: $("cfg-whatsappTo").value,
+        shareDialogEnabled: $("cfg-shareDialogEnabled").checked
+    };
+
+    const url = new URL(location.href.split("?")[0]);
+    const p = url.searchParams;
+    p.set("focus", draft.focusPairs.length ? draft.focusPairs.map(k => k.replace(",", "x")).join(",") : "none");
+    p.set("fw", String(normalizeFocusMultiplier(draft.focusWeight)));
+    p.set("mode", draft.gameMode);
+    p.set("qcfg", draft.showSettingsInQuiz ? "1" : "0");
+    p.set("fwfx", draft.fireworksEnabled ? "1" : "0");
+    p.set("delay", String(draft.correctDelaySec));
+    p.set("extra", draft.allowExtraPractice ? "1" : "0");
+    p.set("xq", String(draft.extraQuestionsCount));
+    p.set("q", String(draft.totalQuestions));
+    p.set("sl", String(draft.startLevel));
+    p.set("cs", String(draft.calibrationStreak));
+    p.set("cstep", String(draft.calibrationStep));
+    p.set("up", String(draft.levelUpStreak));
+    p.set("down", String(draft.levelDownThreshold));
+    p.set("mem", draft.rememberLevel ? "1" : "0");
+    p.set("levels", draft.enabledLevels.length === 0 ? "none" : draft.enabledLevels.join(","));
+    p.set("sign", draft.multSign === "×" ? "x" : "dot");
+    p.set("dsign", draft.divSign === "÷" ? "obelus" : (draft.divSign === "/" ? "slash" : "frac"));
+    p.set("lock", draft.adultLockEnabled ? "1" : "0");
+    p.set("mail", draft.emailEnabled ? "1" : "0");
+    p.set("mailto", draft.emailTo.trim());
+    p.set("whatsapp", draft.whatsappEnabled ? "1" : "0");
+    p.set("wato", draft.whatsappTo.trim());
+    p.set("share", draft.shareDialogEnabled ? "1" : "0");
+    navigator.clipboard?.writeText(url.toString())
+        .then(() => showToast("Delningslänk kopierad till urklipp!"))
+        .catch(() => prompt("Kopiera länk:", url.toString()));
+}
+
+function showToast(msg) {
+    const t = $("toast-banner");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(t._id);
+    t._id = setTimeout(() => t.classList.add("hidden"), 2500);
+}
+
+function resetQuiz() {
+    clearTimeout(nextTimer);
+    clearTimeout(wrongFlashTimer);
+    const startLvl = getInitialStartLevel();
+    Object.assign(state, {
+        totalAnswered: 0,
+        roundQuestionTarget: settings.totalQuestions,
+        score: 0,
+        currentLevel: startLvl,
+        maxLevelReached: startLvl,
+        momentum: 0,
+        calibrationProgress: 0,
+        isCalibrating: true,
+        justLeveledDown: false,
+        currentAttempts: 0,
+        isWrongFlash: false,
+        lastWrongAnswer: null,
+        anyHelpUsedInGame: false,
+        matrixViewMode: "status",
+        summarySelectedPairs: new Set(),
+        summaryZoomCenter: null,
+        summaryLastTapped: null,
+        customPracticeQueue: [],
+        tooHardSnapshot: null,
+        usedOneMoreChance: false,
+        isExtraRound: false,
+        isBonusMode: false,
+        bonusQuestion: 0,
+        bonusAnswered: 0,
+        bonusScore: 0,
+        bonusCompleted: false,
+        bonusOffered: false,
+        pairHistory: {},
+        cooldownPairs: {}
+    });
+    setTooHardButtonMode(false);
+    $("input-wrapper").classList.add("hidden");
+    setScreen("quiz");
+    nextQuestion();
+}
+
+// ==========================================
+// START & HÄNDELSER
+// ==========================================
+document.addEventListener("DOMContentLoaded", () => {
+    loadSettings();
+    loadHelpViewMode();
+    const startLvl = getInitialStartLevel();
+    state.currentLevel = startLvl;
+    state.maxLevelReached = startLvl;
+    state.roundQuestionTarget = settings.totalQuestions;
+
+    document.querySelectorAll(".num-btn").forEach(b => b.onclick = () => {
+        if (!state.isWaiting && !state.isWrongFlash && !state.isHelpVisible && !state.isTooHardRevealed && $("answer-input").value.length < 3) {
+            $("answer-input").value += b.dataset.digit;
+            renderCurrentQuestion();
+        }
+    });
+    $("clear-btn").onclick = () => {
+        if (!state.isWaiting && !state.isWrongFlash && !state.isHelpVisible && !state.isTooHardRevealed) {
+            $("answer-input").value = "";
+            renderCurrentQuestion();
+        }
+    };
+    $("ok-btn").onclick = $("help-ok-btn").onclick = submitAnswer;
+    $("too-hard-btn").onclick = handleTooHard;
+    $("toggle-help-mode-btn").onclick = toggleHelpViewMode;
+    $("toggle-xray-btn").onclick = () => { state.matrixViewMode = state.matrixViewMode === "level" ? "status" : "level"; renderResultMatrix(); };
+    $("close-summary-zoom-btn").onclick = () => { state.summaryZoomCenter = null; state.summaryLastTapped = null; renderResultMatrix(); };
+    $("more-questions-btn").onclick = startMoreQuestions;
+    $("practice-selected-btn").onclick = startSelectedPractice;
+    $("clear-summary-selection-btn").onclick = clearSummarySelection;
+    $("clear-matrix-sel-btn").onclick = clearSummarySelection;
+    $("select-yellow-btn").onclick = () => togglePairGroupSelection(getPairsByStatuses(["both"]));
+    $("select-red-btn").onclick = () => togglePairGroupSelection(getPairsByStatuses(["wrong"]));
+    $("select-grey-btn").onclick = () => togglePairGroupSelection(getPairsByStatuses(["none"]));
+    $("cfg-allowExtraPractice").onchange = () => { $("cfg-extraQuestions-row").style.opacity = $("cfg-allowExtraPractice").checked ? "1" : "0.45"; };
+    $("celeb-no-btn").onclick = renderFinalSummary;
+    $("celeb-ok-btn").onclick = startBonusGame;
+    $("restart-btn").onclick = resetQuiz;
+    $("header-settings-btn").onclick = () => state.isBonusMode ? renderFinalSummary() : (state.isExtraRound ? abortExtraRound() : openSettings());
+    $("summary-settings-btn").onclick = openSettings;
+    const closeSettingsModal = () => {
+        $("settings-modal").classList.add("hidden");
+        focusZoomCenter = null;
+        focusLastTapped = null;
+    };
+    $("close-modal-btn").onclick = closeSettingsModal;
+    $("clear-focus-btn").onclick = clearAllFocusPairs;
+    $("save-settings-btn").onclick = saveFormSettings;
+    $("copy-url-btn").onclick = copyShareUrl;
+    $("reset-share-btn").onclick = () => clearLocalCacheAndReset(true);
+    $("reset-default-btn").onclick = () => clearLocalCacheAndReset(false);
+
+    const bindCollapsible = (btnId, boxId, chevronId, onOpen, onClose) => {
+        $(btnId).onclick = () => {
+            const box = $(boxId);
+            const show = box.classList.contains("hidden");
+            box.classList.toggle("hidden", !show);
+            $(btnId).setAttribute("aria-expanded", String(show));
+            $(chevronId).textContent = show ? "▴" : "▾";
+            if (show && onOpen) onOpen();
+            if (!show && onClose) onClose();
+        };
+    };
+
+    bindCollapsible("toggle-settings-level-btn", "settings-level-preview-box", "settings-level-chevron", renderSettingsLevelPreview);
+    bindCollapsible("toggle-settings-focus-btn", "settings-focus-preview-box", "settings-focus-chevron", renderFocusPicker, () => {
+        focusZoomCenter = null;
+        focusLastTapped = null;
+    });
+    bindCollapsible("toggle-settings-start-btn", "settings-start-box", "settings-start-chevron");
+    bindCollapsible("toggle-settings-general-btn", "settings-general-box", "settings-general-chevron");
+    bindCollapsible("toggle-settings-share-btn", "settings-share-box", "settings-share-chevron");
+
+    ["cfg-emailEnabled", "cfg-whatsappEnabled", "cfg-shareDialogEnabled"].forEach(id => {
+        $(id).onchange = updateShareActiveBadge;
+    });
+
+    [$("cfg-sign-dot"), $("cfg-sign-cross")].forEach(b => b.onclick = () => {
+        formSign = b.dataset.sign;
+        $("cfg-sign-dot").classList.toggle("active", formSign === "·");
+        $("cfg-sign-cross").classList.toggle("active", formSign === "×");
+        $("cfg-mode-multiply-btn").textContent = `a ${formSign} b = ?`;
+        renderFocusPicker();
+        if (!$("settings-level-preview-box").classList.contains("hidden")) renderSettingsLevelPreview();
+    });
+
+    [$("cfg-divsign-frac"), $("cfg-divsign-obelus"), $("cfg-divsign-slash")].forEach(b => b.onclick = () => {
+        formDivSign = b.dataset.divsign;
+        $("cfg-divsign-frac").classList.toggle("active", formDivSign === "frac");
+        $("cfg-divsign-obelus").classList.toggle("active", formDivSign === "÷");
+        $("cfg-divsign-slash").classList.toggle("active", formDivSign === "/");
+    });
+
+    document.querySelectorAll("#cfg-focusWeight-group .seg-btn").forEach(b => b.onclick = () => {
+        formFocusWeight = normalizeFocusMultiplier(b.dataset.weight);
+        document.querySelectorAll("#cfg-focusWeight-group .seg-btn").forEach(x => x.classList.toggle("active", x === b));
+    });
+
+    document.querySelectorAll("#cfg-gameMode-group .seg-btn").forEach(b => b.onclick = () => {
+        formGameMode = (b.dataset.mode === "factor" || b.dataset.mode === "division") ? b.dataset.mode : "multiply";
+        document.querySelectorAll("#cfg-gameMode-group .seg-btn").forEach(x => x.classList.toggle("active", x === b));
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (!$("settings-modal").classList.contains("hidden")) {
+            if (e.key === "Escape") closeSettingsModal();
+            return;
+        }
+        if (!$("celebration-section").classList.contains("hidden")) {
+            if (e.key === "Enter") startBonusGame();
+            if (e.key === "Escape") renderFinalSummary();
+            return;
+        }
+        if (!$("summary-section").classList.contains("hidden")) return;
+        if (e.key >= "0" && e.key <= "9") document.querySelector(`.num-btn[data-digit="${e.key}"]`)?.click();
+        else if (e.key === "Backspace" && !state.isWrongFlash && !state.isHelpVisible && !state.isTooHardRevealed) {
+            $("answer-input").value = $("answer-input").value.slice(0, -1);
+            renderCurrentQuestion();
+        } else if (e.key === "Enter") { e.preventDefault(); submitAnswer(); }
+    });
+
+    nextQuestion();
+});
+</script>
+</body>
+</html>
